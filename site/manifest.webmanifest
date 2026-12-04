@@ -1,6 +1,6 @@
 {
-  "name": "Whatsapp-saver (test version)",
-  "short_name": "Whatsapp-saver",
+  "name": "Zimsaved (test version)",
+  "short_name": "Zimsaved",
   "description": "Copies the media WhatsApp saved on your iPhone onto your own computer. Nothing leaves your device.",
   "start_url": "./",
   "scope": "./",

@@ -3,7 +3,7 @@
 
 Writes four files into site/helper/:
   save-whatsapp-media.sh, add-to-photos.sh   byte-identical copies of the sources in helper/
-  whatsapp-saver-helper.zip                  one folder "WhatsApp Saver Helper/" with both scripts and both
+  zimsaved-helper.zip                  one folder "Zimsaved Helper/" with both scripts and both
                                              .command wrappers, every entry mode 0755
   checksums.json                             SHA-256 and size of the two scripts and the zip
 
@@ -19,8 +19,8 @@ SRC = ROOT / "helper"
 OUT = ROOT / "site" / "helper"
 SCRIPTS = ["save-whatsapp-media.sh", "add-to-photos.sh"]
 WRAPPERS = ["Add To Photos.command", "Save WhatsApp Media.command"]
-ZIP_NAME = "whatsapp-saver-helper.zip"
-FOLDER = "WhatsApp Saver Helper"
+ZIP_NAME = "zimsaved-helper.zip"
+FOLDER = "Zimsaved Helper"
 DATE = (2026, 1, 1, 0, 0, 0)          # fixed: a rebuild gives identical bytes
 MODE = 0o100755 << 16                  # regular file, rwxr-xr-x (the executable bit survives unpacking)
 

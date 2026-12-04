@@ -231,7 +231,7 @@ def check_helper():
 DATA_SUFFIX = {".sqlite", ".db", ".plist", ".mdbackup", ".crypt14", ".crypt15", ".vcf", ".zip",
                ".jpg", ".jpeg", ".png", ".heic", ".gif", ".webp", ".mp4", ".mov", ".3gp",
                ".opus", ".m4a", ".mp3", ".aac", ".ogg", ".pdf"}
-DATA_ALLOWED = {"site/helper/whatsapp-saver-helper.zip"}   # built from helper/ and checked by the helper guard
+DATA_ALLOWED = {"site/helper/zimsaved-helper.zip"}   # built from helper/ and checked by the helper guard
 HASHED_NAME = re.compile(r"^[0-9a-f]{40}$")                # how a backup names its files (SHA-1)
 
 def check_data():

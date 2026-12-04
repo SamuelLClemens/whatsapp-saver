@@ -49,7 +49,7 @@
 
 ## Open decisions (need the owner)
 1. G1: DECIDED by the owner 2026-12-05 (plan D9 to D14: name "Zimsaved", notices, credit).
-   Not built yet: slice S8a.
+   Built in slice S8a (2026-12-05).
 2. G3 Hosting: decided (D15, ZimPost subdomain, invite only) | the walkthrough is still to do.
 3. The real-backup test | the owner makes a Finder backup and runs the probe; the steps are in
    `docs/feasibility.md`. It unblocks U1 to U6 and U8 and the "done" line of S4 and S5.

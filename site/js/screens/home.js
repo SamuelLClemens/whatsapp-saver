@@ -1,5 +1,5 @@
 // Home screen: says in plain words what the tool will do and that nothing leaves the device.
-import { el, list as listOf, linkButton } from "../lib/dom.js";
+import { el, list as listOf, linkButton, OTHERS_NOTE } from "../lib/dom.js";
 
 const list = (items) => listOf("ul", items);
 
@@ -12,6 +12,7 @@ export function render(root) {
   privacy.append(
     el("h2", "Nothing leaves your device"),
     el("p", "There is no server behind this page. Your backup is read on your own computer and is never uploaded, shared or counted. The tool only reads the backup. It never changes it and never touches your phone."),
+    el("p", OTHERS_NOTE),
   );
   const limits = el("section", null, "card");
   limits.append(
@@ -26,4 +27,13 @@ export function render(root) {
   const actions = el("div", null, "actions");
   actions.append(linkButton("Start: make a backup", "#/guide"), linkButton("I already have a backup folder", "#/pick", "secondary"), linkButton("Use the Mac helper instead", "#/helper", "secondary"));
   root.append(actions);
+  // Credit (owner decision D14): the backup format was learned from this open-source project.
+  const credit = el("p", "How a backup is laid out was learned from the open-source project ", "hint");
+  credit.id = "credit";
+  const link = el("a", "WhatsApp-Chat-Exporter");
+  link.href = "https://github.com/KnugiHK/WhatsApp-Chat-Exporter";
+  link.rel = "noopener noreferrer";
+  link.target = "_blank";
+  credit.append(link, " (MIT licence). None of its code is used here.");
+  root.append(credit);
 }
