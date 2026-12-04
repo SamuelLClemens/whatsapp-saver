@@ -32,6 +32,9 @@ jobs:
       - name: Encrypted backup reader tests
         if: ${{ always() && hashFiles('scripts/test_decrypt.js') != '' }}
         run: node scripts/test_decrypt.js
+      - name: Save writer tests
+        if: ${{ always() && hashFiles('scripts/test_save.js') != '' }}
+        run: node scripts/test_save.js
       - name: Mac helper tests
         if: ${{ always() }}
         run: python3 scripts/test_helper.py

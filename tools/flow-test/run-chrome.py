@@ -1,0 +1,494 @@
+#!/usr/bin/env python3
+"""End-to-end test of the web flow (slice S4) in headless Chrome. Local only, never published.
+
+Serves the repo root on 127.0.0.1, seeds the origin private file system (OPFS) with the invented fixture
+backups, replaces showDirectoryPicker (test browser only, see page-helpers.js) with OPFS folders, and drives
+the real screens: pick, password, list, save, done. Checks saved trees against the fixture by SHA-256, the
+ZIP fallback by unpacking with Python's zipfile, the error states, and takes screenshots at 375 and 1440 px
+in light and dark. Needs both fixtures built first:
+  python3 scripts/make_fixture.py && python3 scripts/make_fixture.py --encrypted
+Needs the stdlib CDP driver at ~/Library/Caches/nomadic-audit/cdp.py and the tool sandbox off (--no-sandbox).
+Screenshots go to ~/Library/Caches/nomadic-audit/shots-s4 (outside the repo). Exit code 0 only when all pass.
+"""
+import hashlib
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path.home() / "Library" / "Caches" / "nomadic-audit"))
+import cdp  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent.parent
+HELPERS = (Path(__file__).resolve().parent / "page-helpers.js").read_text()
+SHOTS = Path.home() / "Library" / "Caches" / "nomadic-audit" / "shots-s4"
+PASSWORD = "fixture-test-password-not-real"  # the invented test value of the encrypted fixture
+WRONG = "not-the-password-either"           # invented
+
+failures = 0
+total = 0
+
+
+def check(name, ok, detail=""):
+    global failures, total
+    total += 1
+    if not ok:
+        failures += 1
+    print(("ok   - " if ok else "FAIL - ") + name + ("" if ok or not detail else ": " + str(detail)))
+
+
+def sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def expected_tree(fixture):
+    """{ output name: "sha:size" } from the fixture's originals (the plain fixture holds every original)."""
+    exp = json.loads((ROOT / fixture / "expected.json").read_text())
+    names = {n["backupPath"]: n["name"] for n in exp["names"]}
+    tree = {}
+    for it in exp["items"]:
+        data = (ROOT / "fixture-out" / "backup" / it["backupPath"]).read_bytes()
+        tree[names[it["backupPath"]]] = hashlib.sha256(data).hexdigest() + ":" + str(len(data))
+    return exp, tree
+
+
+class Run:
+    def __init__(self, port):
+        self.port = port
+        self.base = "http://127.0.0.1:%d/" % port
+        self.net = []
+        self.cons = []
+        self.script_id = None
+        self.chrome = self.profile = self.own = self.c = None
+        self.downloads = Path(tempfile.mkdtemp(prefix="dl-", dir=str(cdp.CACHE_DIR)))
+
+    def start(self):
+        self.chrome, self.profile, self.own, self.c = cdp.start_chrome()
+        for m in ("Page.enable", "Network.enable", "Runtime.enable"):
+            self.c.call(m)
+        self.c.call("Emulation.setTimezoneOverride", timezoneId="UTC")
+        self.c.call("Page.setDownloadBehavior", behavior="allow", downloadPath=str(self.downloads))
+
+    def stop(self):
+        if self.chrome:
+            cdp.stop_chrome(self.chrome, self.profile, self.own)
+        shutil.rmtree(self.downloads, ignore_errors=True)
+
+    def inject(self, no_picker=False):
+        if self.script_id:
+            self.c.call("Page.removeScriptToEvaluateOnNewDocument", identifier=self.script_id)
+        src = ("window.__noPicker = true;\n" if no_picker else "") + HELPERS
+        self.script_id = self.c.call("Page.addScriptToEvaluateOnNewDocument", source=src)["identifier"]
+
+    def load(self, path="site/index.html#/"):
+        self.c.call("Page.navigate", url="about:blank")
+        self.c.sleep(100)
+        self.c.call("Page.navigate", url=self.base + path)
+        self.until("document.readyState === 'complete' && !!window.__t")
+        self.c.sleep(300)
+
+    def drain(self):
+        for e in self.c.events:
+            m, p = e.get("method"), e.get("params", {})
+            if m == "Network.requestWillBeSent":
+                self.net.append(p["request"]["url"])
+            elif m == "Runtime.exceptionThrown":
+                self.cons.append("exception: " + str(p["exceptionDetails"].get("text")) + " " + str(p["exceptionDetails"].get("exception", {}).get("description", ""))[:200])
+            elif m == "Runtime.consoleAPICalled" and p.get("type") in ("error", "warning"):
+                self.cons.append(p["type"] + ": " + " ".join(str(a.get("value", a.get("description", ""))) for a in p.get("args", []))[:200])
+            elif m == "Log.entryAdded" and p["entry"].get("level") == "error":
+                self.cons.append("log error: " + p["entry"].get("text", "")[:200])
+        self.c.events.clear()
+
+    def ev(self, expr):
+        return self.c.value("(async () => { " + expr + " })()", wait=True)
+
+    def until(self, cond, timeout=30):
+        end = time.time() + timeout
+        while time.time() < end:
+            v = self.c.value("(async () => { try { return !!(" + cond + "); } catch (e) { return false; } })()", wait=True)
+            if v is True:
+                return True
+            self.c.sleep(100)
+        return False
+
+    def hash(self):
+        return self.c.value("location.hash")
+
+    def go(self, h):
+        self.c.value("location.hash = %s" % json.dumps(h))
+        self.c.sleep(150)
+
+    def click(self, sel):
+        return self.c.value("(() => { const e = document.querySelector(%s); if (!e) return false; e.click(); return true; })()" % json.dumps(sel))
+
+    def set_up(self, inn, out, delay=0):
+        self.c.value("Object.assign(window.__t, { inName: %s, outName: %s, delay: %d })" % (json.dumps(inn), json.dumps(out), delay))
+
+    def tree(self, name):
+        return json.loads(self.c.value("__t.tree(%s).then(JSON.stringify)" % json.dumps(name), wait=True))
+
+    def text(self, sel):
+        return self.c.value("__t.text(%s)" % json.dumps(sel))
+
+    def wait_downloads(self, want, timeout=60):
+        end = time.time() + timeout
+        while time.time() < end:
+            done = sorted(self.downloads.glob("*.zip"))
+            if len(done) >= want and not list(self.downloads.glob("*.crdownload")):
+                self.c.sleep(300)
+                return sorted(self.downloads.glob("*.zip"))
+            self.c.sleep(300)
+        return sorted(self.downloads.glob("*.zip"))
+
+
+def seed(run):
+    plain = json.loads((ROOT / "fixture-out" / "expected.json").read_text())["backupFiles"]
+    enc = json.loads((ROOT / "fixture-out-enc" / "expected.json").read_text())["backupFiles"]
+    for dest, base, files in (("in-plain", "fixture-out/backup/", plain), ("in-enc", "fixture-out-enc/backup/", enc)):
+        run.c.value("__t.seed(%s, %s, %s)" % (json.dumps(dest), json.dumps("/" + base), json.dumps(files)), wait=True)
+    # the nested copy: same files under in-parent/0123abcd
+    run.c.value("""(async () => {
+      const root = await navigator.storage.getDirectory();
+      const plain = await root.getDirectoryHandle('in-plain');
+      const top = await root.getDirectoryHandle('in-parent', { create: true });
+      const sub = await top.getDirectoryHandle('0123abcd', { create: true });
+      async function copy(from, to) {
+        for await (const [n, e] of from.entries()) {
+          if (e.kind === 'file') {
+            const w = await (await to.getFileHandle(n, { create: true })).createWritable();
+            await w.write(await e.getFile()); await w.close();
+          } else await copy(e, await to.getDirectoryHandle(n, { create: true }));
+        }
+      }
+      await copy(plain, sub);
+      return true;
+    })()""", wait=True)
+    run.c.value("(async () => { await __t.writeFile('in-notbackup', 'notes.txt', 'just some text'); await __t.writeFile('in-notbackup', 'a/b.bin', 'xx'); await __t.makeDir('in-empty'); return true; })()", wait=True)
+    run.c.value("(async () => { await __t.writeFile('in-badplist', 'Manifest.db', 'not a database'); await __t.writeFile('in-badplist', 'Manifest.plist', 'not a plist'); return true; })()", wait=True)
+
+
+def pick_plain_folder(run, inn, out, delay=0):
+    run.set_up(inn, out, delay)
+    run.go("#/pick")
+    run.until("document.querySelector('#pick-folder')")
+    run.click("#pick-folder")
+
+
+def reach_progress(run, timeout=60):
+    return run.until("location.hash === '#/progress' && document.querySelector('#save')", timeout)
+
+
+def tick_all(run):
+    run.c.value("document.querySelectorAll('.kinds input').forEach(b => { if (!b.disabled && !b.checked) { b.checked = true; b.dispatchEvent(new Event('change')); } })")
+
+
+def save_and_wait(run, timeout=120):
+    run.click("#save")
+    return run.until("location.hash === '#/done'", timeout)
+
+
+def stat(run, id_):
+    return run.text("#" + id_)
+
+
+def num(s):
+    return int(str(s).split()[0].replace(",", ""))
+
+
+def flow_folder(run, label, inn, out, exp_tree, password=None, expect_saved=None, expect_skipped=0):
+    pick_plain_folder(run, inn, out)
+    if password is not None:
+        check(label + ": the password box appears", run.until("__t.visible('#password-box')", 20))
+        check(label + ": the password field is type=password, autocomplete=off",
+              run.c.value("(() => { const i = document.getElementById('backup-password'); return i.type === 'password' && i.autocomplete === 'off'; })()") is True)
+        run.c.value("(() => { const i = document.getElementById('backup-password'); i.value = %s; document.getElementById('unlock').click(); })()" % json.dumps(password))
+    ok = reach_progress(run)
+    check(label + ": the list screen is reached", ok, run.hash())
+    if not ok:
+        return None
+    tick_all(run)
+    total_files = len(exp_tree)
+    summary = run.text(".summary")
+    check(label + ": summary counts every file", summary and summary.startswith("%d files will be saved" % total_files), summary)
+    check(label + ": the run finishes", save_and_wait(run), run.hash())
+    saved, skipped, failed = num(stat(run, "n-saved")), num(stat(run, "n-skipped")), num(stat(run, "n-failed"))
+    check(label + ": saved/skipped/failed = %s/%s/0" % (expect_saved if expect_saved is not None else total_files, expect_skipped),
+          (saved, skipped, failed) == (expect_saved if expect_saved is not None else total_files, expect_skipped, 0), (saved, skipped, failed))
+    got = run.tree(out)
+    check(label + ": the saved tree has exactly the expected names and SHA-256", got == exp_tree,
+          "extra %s missing %s differ %s" % (len(set(got) - set(exp_tree)), len(set(exp_tree) - set(got)),
+                                              len([k for k in got if k in exp_tree and got[k] != exp_tree[k]])))
+    return got
+
+
+def main():
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    for f in ("fixture-out/expected.json", "fixture-out-enc/expected.json"):
+        if not (ROOT / f).exists():
+            print("missing " + f + ": build both fixtures first")
+            return 2
+    exp, tree_plain = expected_tree("fixture-out")
+    exp_enc, tree_enc = expected_tree("fixture-out-enc")
+    check("plain and encrypted fixtures list the same media", tree_plain == tree_enc)
+    kinds = {}
+    for it in exp["items"]:
+        kinds[it["kind"]] = kinds.get(it["kind"], 0) + 1
+
+    port = cdp.free_port()
+    server = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1"], cwd=str(ROOT),
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    awake = subprocess.Popen(["caffeinate", "-d"])
+    run = Run(port)
+    try:
+        cdp.wait_http(run.base + "site/index.html")
+        run.start()
+        run.inject()
+        run.load()
+        seed(run)
+        check("the page is visible (document.hidden is false)", run.c.value("document.hidden") is False)
+        check("home has the start button", run.c.value("!!document.querySelector('a.btn[href=\"#/guide\"]')") is True)
+        run.go("#/guide")
+        check("guide: numbered steps and the Library note",
+              run.until("document.querySelectorAll('ol li').length >= 8 && document.body.innerText.includes('Library')", 10))
+
+        # 1 plain, folder writer
+        pick_plain_folder(run, "in-plain", "out-a")
+        reach_progress(run)
+        rows = run.c.value("JSON.stringify([...document.querySelectorAll('.kinds label')].map(l => [l.querySelector('input').dataset.kind, l.querySelector('input').checked, l.querySelector('.kind-count').textContent]))")
+        rows = {k: (c, t) for k, c, t in json.loads(rows)}
+        check("list: counts per kind match the fixture", all(rows[k][1].startswith("%d file" % n) for k, n in kinds.items()), rows)
+        check("list: photos, videos, voice notes, documents ticked; other files not", [rows[k][0] for k in ("photo", "video", "audio", "document", "other")] == [True, True, True, True, False], rows)
+        check("list: the picker was asked for read, then readwrite later", run.c.value("JSON.stringify(__t.picks)") == '["read"]')
+        got = flow_folder(run, "plain run", "in-plain", "out-a", tree_plain)
+        check("plain run: the writer picker was asked for readwrite", run.c.value("JSON.stringify(__t.picks.slice(-1))") == '["readwrite"]')
+
+        # 2 second run over the same folder
+        flow_folder(run, "second run", "in-plain", "out-a", tree_plain, expect_saved=0, expect_skipped=len(tree_plain))
+
+        # 2b a file that already exists with other content is never overwritten
+        some = sorted(tree_plain)[5]
+        run.c.value("__t.writeFile('out-c', %s, 'mine')" % json.dumps(some), wait=True)
+        pick_plain_folder(run, "in-plain", "out-c")
+        reach_progress(run)
+        tick_all(run)
+        save_and_wait(run)
+        t = run.tree("out-c")
+        other = some[:some.rindex(".")] + " (2)" + some[some.rindex("."):]
+        check("existing different file is kept as it was", t.get(some, "").endswith(":4"), t.get(some))
+        check("the new copy gets ' (2)' with the right bytes", t.get(other) == tree_plain[some], t.get(other))
+
+        # 3 encrypted: wrong password then right password
+        pick_plain_folder(run, "in-enc", "out-b")
+        run.until("__t.visible('#password-box')", 20)
+        run.c.value("(() => { document.getElementById('backup-password').value = %s; document.getElementById('unlock').click(); })()" % json.dumps(WRONG))
+        check("wrong password: the clear message shows", run.until("document.querySelector('[role=alert]') && document.querySelector('[role=alert]').textContent.includes('Type it again')", 60))
+        check("wrong password: the field is empty and ready for a new try",
+              run.c.value("(() => { const i = document.getElementById('backup-password'); return i.value === '' && !i.disabled; })()") is True)
+        check("wrong password: still on the pick screen", run.hash() == "#/pick")
+        run.c.value("(() => { document.getElementById('backup-password').value = %s; document.getElementById('unlock').click(); })()" % json.dumps(PASSWORD))
+        ok = reach_progress(run)
+        check("encrypted: right password reaches the list", ok, run.hash())
+        tick_all(run)
+        check("encrypted: the run finishes", save_and_wait(run))
+        got = run.tree("out-b")
+        check("encrypted: saved tree equals the originals (names and SHA-256)", got == tree_enc,
+              "extra %s missing %s" % (len(set(got) - set(tree_enc)), len(set(tree_enc) - set(got))))
+        check("encrypted: counts are 228 saved, 0 failed", (num(stat(run, "n-saved")), num(stat(run, "n-failed"))) == (len(tree_enc), 0))
+        leak = run.c.value("""(() => {
+          const pw = %s; const hay = [location.href, document.body.innerText, JSON.stringify(Object.entries(localStorage)), JSON.stringify(Object.entries(sessionStorage)), document.documentElement.outerHTML];
+          return hay.some(h => h.includes(pw)); })()""" % json.dumps(PASSWORD))
+        check("the password is not in the URL, the page, local or session storage", leak is False)
+
+        # 4 not a backup
+        for label, folder in (("a folder of other files", "in-notbackup"), ("an empty folder", "in-empty"), ("a broken Manifest.plist", "in-badplist")):
+            pick_plain_folder(run, folder, "out-x")
+            okm = run.until("document.querySelector('[role=alert]') && !document.querySelector('[role=alert]').hidden && document.querySelector('[role=alert]').textContent.includes('not an iPhone backup')", 20)
+            check("not a backup (%s): plain message" % label, okm, run.text("[role=alert]"))
+            check("not a backup (%s): stays on the pick screen" % label, run.hash() == "#/pick")
+        # a folder that holds one backup folder
+        pick_plain_folder(run, "in-parent", "out-p")
+        check("a parent folder holding one backup: the backup inside is used", reach_progress(run), run.hash())
+
+        # 5 cancel, then resume
+        pick_plain_folder(run, "in-plain", "out-e", delay=40)
+        reach_progress(run)
+        tick_all(run)
+        run.click("#save")
+        run.until("document.querySelector('#cancel') && document.querySelector('progress') && document.querySelector('progress').value >= 3", 30)
+        run.click("#cancel")
+        check("cancel: the done screen says Stopped", run.until("location.hash === '#/done' && document.querySelector('h1').textContent === 'Stopped'", 30))
+        saved1 = num(stat(run, "n-saved"))
+        left = num(stat(run, "n-left"))
+        check("cancel: some files saved, some left (%d saved, %d left)" % (saved1, left), 0 < saved1 < len(tree_plain) and left > 0 and saved1 + left == len(tree_plain), (saved1, left))
+        part = run.tree("out-e")
+        check("cancel: every saved file is whole and correct (no half files)", len(part) == saved1 and all(tree_plain.get(k) == v for k, v in part.items()), (len(part), saved1))
+        run.set_up("in-plain", "out-e", 0)
+        run.click("a.btn[href='#/progress']")
+        reach_progress(run)
+        tick_all(run)
+        save_and_wait(run)
+        s2, k2 = num(stat(run, "n-saved")), num(stat(run, "n-skipped"))
+        check("resume: skipped %d (done before), saved %d (the rest)" % (k2, s2), k2 == saved1 and s2 == len(tree_plain) - saved1, (s2, k2))
+        check("resume: the final tree is complete and correct", run.tree("out-e") == tree_plain)
+
+        # 6 ZIP fallback (no showDirectoryPicker): plain and encrypted
+        run.inject(no_picker=True)
+        run.load()
+        zips_before = 0
+        for label, folder, password, tree in (("zip plain", "in-plain", None, tree_plain), ("zip encrypted", "in-enc", PASSWORD, tree_enc)):
+            run.go("#/pick")
+            run.until("document.getElementById('folder-input')")
+            check(label + ": no folder picker, only the file input", run.c.value("typeof window.showDirectoryPicker !== 'function' && !document.getElementById('pick-folder')") is True)
+            run.c.value("__t.useInput(%s)" % json.dumps(folder), wait=True)
+            if password:
+                run.until("__t.visible('#password-box')", 20)
+                run.c.value("(() => { document.getElementById('backup-password').value = %s; document.getElementById('unlock').click(); })()" % json.dumps(password))
+            check(label + ": the list screen is reached", reach_progress(run), run.hash())
+            check(label + ": the screen explains the ZIP download", "ZIP" in (run.c.value("document.body.innerText") or ""))
+            tick_all(run)
+            check(label + ": the run finishes", save_and_wait(run))
+            zs = run.wait_downloads(zips_before + 1)
+            check(label + ": one ZIP part was downloaded", len(zs) == zips_before + 1, [z.name for z in zs])
+            if len(zs) > zips_before:
+                z = zipfile.ZipFile(zs[-1])
+                names = z.namelist()
+                got = {n: hashlib.sha256(z.read(n)).hexdigest() + ":" + str(len(z.read(n))) for n in names}
+                check(label + ": zipfile.testzip() finds no bad CRC", z.testzip() is None)
+                check(label + ": the ZIP holds the expected names and bytes", got == tree, "names %d vs %d" % (len(got), len(tree)))
+            zips_before = len(zs)
+            shutil.rmtree(run.downloads)
+            run.downloads.mkdir()
+            zips_before = 0
+
+        # 7 writer module: multi-part ZIP and a large encrypted file
+        run.inject()
+        run.load()
+        r = run.c.value("""(async () => {
+          const save = await import('/site/js/lib/save.js');
+          const pick = await import('/site/js/screens/pick.js');
+          const dec = await import('/site/js/backup/decrypt.js');
+          const wa = await import('/site/js/backup/whatsapp.js');
+          const root = await navigator.storage.getDirectory();
+          const plain = pick.handleSource(await root.getDirectoryHandle('in-plain'));
+          const list = await wa.listWhatsAppMedia(plain);
+          const names = wa.proposeOutputNames(list.items, { timeZone: 'utc' });
+          const w = save.createZipWriter({ partBytes: 20000, settleMs: 400 });
+          for (let i = 0; i < list.items.length; i++) await w.add(names[i], await plain(list.items[i].backupPath));
+          const enc = await dec.openBackup(pick.handleSource(await root.getDirectoryHandle('in-enc')), %s);
+          const big = await enc.getSource('06/06fe5459d018f465546160a191e9e719e103a43c');
+          await w.add('Large/large.bin', big);
+          const fin = await w.finish();
+          // folder writer, same large file
+          const out = await root.getDirectoryHandle('out-large', { create: true });
+          const fw = save.createFolderWriter(out);
+          const r1 = await fw.add('Large/large.bin', big);
+          const r2 = await fw.add('Large/large.bin', big);
+          return JSON.stringify({ parts: fin.parts, bigSize: big.size, first: r1.status, second: r2.status });
+        })()""" % json.dumps(PASSWORD), wait=True)
+        print("info - module run:", r)
+        run.c.sleep(500)
+        zs = run.wait_downloads(2, 90)
+        check("multi-part ZIP: several parts were downloaded", len(zs) >= 3, [z.name for z in zs])
+        union = {}
+        bound_ok = True
+        sizes = []
+        big_alone = False
+        for zp in zs:
+            z = zipfile.ZipFile(zp)
+            check("part %s: testzip finds no bad CRC" % zp.name, z.testzip() is None)
+            infos = z.infolist()
+            data = sum(i.file_size for i in infos)
+            sizes.append((len(infos), zp.stat().st_size))
+            if len(infos) > 1 and zp.stat().st_size > 20000:
+                bound_ok = False
+            if len(infos) == 1 and infos[0].filename == "Large/large.bin":
+                big_alone = True
+            for i in infos:
+                b = z.read(i.filename)
+                union[i.filename] = hashlib.sha256(b).hexdigest() + ":" + str(len(b))
+        want = dict(tree_plain)
+        want["Large/large.bin"] = sha(ROOT / "fixture-out-enc" / "large-plain.bin") + ":2100011"
+        print("info - parts (files, bytes):", sizes)
+        check("multi-part ZIP: parts of more than one file stay within 20,000 bytes", bound_ok, sizes)
+        check("multi-part ZIP: the 2.1 MB file (over the bound) is alone in its own part", big_alone)
+        check("multi-part ZIP: the union of the parts equals the expected tree", union == want, "%d vs %d" % (len(union), len(want)))
+        lt = run.tree("out-large")
+        check("folder writer: the 2.1 MB encrypted file is saved with the right SHA-256", lt.get("Large/large.bin") == want["Large/large.bin"], lt)
+
+        # 8 screens: screenshots, overflow, hidden, network
+        shots(run)
+        run.drain()
+    finally:
+        run.drain()
+        origins = {}
+        for u in run.net:
+            o = u.split("://")[0] + "://" + u.split("://")[1].split("/")[0] if "://" in u else u.split(":")[0]
+            if u.startswith("blob:"):
+                o = "blob:" + o[len("blob:"):]
+            origins[o] = origins.get(o, 0) + 1
+        print("info - network origins:", origins)
+        check("network log: only same-origin requests (127.0.0.1:%d) plus blob and data URLs" % port,
+              all(u.startswith(run.base) or u.startswith("blob:" + run.base) or u.startswith("data:") for u in run.net) and len(run.net) > 0,
+              [u for u in run.net if not u.startswith(run.base)][:5])
+        bad = [c for c in run.cons if PASSWORD in c or WRONG in c]
+        check("console: the password never appears in a log", not bad)
+        errs = [c for c in run.cons if c.startswith("exception")]
+        check("console: no uncaught exception", not errs, errs[:3])
+        run.stop()
+        awake.terminate()
+        server.terminate()
+    print("%d of %d checks passed" % (total - failures, total))
+    return 0 if failures == 0 else 3
+
+
+def shots(run):
+    variants = [(375, "light"), (375, "dark"), (1440, "light"), (1440, "dark")]
+    rows = []
+    for width, scheme in variants:
+        run.c.call("Emulation.setDeviceMetricsOverride", width=width, height=900, deviceScaleFactor=1, mobile=False)
+        run.c.call("Emulation.setEmulatedMedia", media="", features=[{"name": "prefers-color-scheme", "value": scheme}])
+        tag = "%d-%s" % (width, scheme)
+        run.inject()
+        run.load()
+        def snap(name):
+            run.c.sleep(150)
+            h = run.c.value("document.documentElement.scrollHeight")
+            run.c.sleep(50)
+            clip = {"x": 0, "y": 0, "width": width, "height": min(int(h), 4000), "scale": 1}
+            import base64
+            data = run.c.call("Page.captureScreenshot", format="png", clip=clip, captureBeyondViewport=True)["data"]
+            (SHOTS / ("%s-%s.png" % (name, tag))).write_bytes(base64.b64decode(data))
+            hidden = run.c.value("document.hidden")
+            ov = run.c.value("__t.overflow()")
+            rows.append((name, tag, hidden, ov))
+        snap("1-home")
+        run.go("#/guide"); run.until("document.querySelector('h1')"); snap("2-guide")
+        run.go("#/pick"); run.until("document.querySelector('#pick-folder')"); snap("3-pick")
+        run.set_up("in-notbackup", "out-s")
+        run.click("#pick-folder"); run.until("document.querySelector('[role=alert]') && !document.querySelector('[role=alert]').hidden", 15); snap("4-not-a-backup")
+        run.set_up("in-enc", "out-s")
+        run.click("#pick-folder"); run.until("__t.visible('#password-box')", 15); snap("5-password")
+        run.c.value("(() => { document.getElementById('backup-password').value = 'wrong'; document.getElementById('unlock').click(); })()")
+        run.until("document.querySelector('[role=alert]') && document.querySelector('[role=alert]').textContent.includes('Type it again')", 60); snap("6-wrong-password")
+        run.c.value("(() => { document.getElementById('backup-password').value = %s; document.getElementById('unlock').click(); })()" % json.dumps(PASSWORD))
+        reach_progress(run); snap("7-choose")
+        run.set_up("in-enc", "out-s-" + tag, 60)
+        run.click("#save")
+        run.until("document.querySelector('#cancel') && document.querySelector('progress') && document.querySelector('progress').value >= 5", 30)
+        snap("8-saving")
+        run.click("#cancel")
+        run.until("location.hash === '#/done'", 30); snap("9-stopped")
+        run.set_up("in-enc", "out-s-" + tag, 0)
+        run.click("a.btn[href='#/progress']"); reach_progress(run); save_and_wait(run); snap("10-done")
+    bad = [r for r in rows if r[2] is not False or r[3] != 0]
+    check("screens: %d screenshots (10 screens x 4 variants) in %s" % (len(rows), SHOTS), len(rows) == 40, len(rows))
+    check("screens: document.hidden is false and no box leaves the window sideways in any of them", not bad, bad[:6])
+
+
+if __name__ == "__main__":
+    sys.exit(main())
