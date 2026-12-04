@@ -132,6 +132,15 @@ export async function openDecryptingSource(subtle, cipherSource, getKey, declare
     size = C - n;
   }
 
+  // The padding block is only ever reached by a range that ends at C. When the size is a multiple of
+  // the chunk (or stream) size, the data ends before it, so the end is checked on its own, once.
+  let endCheck = null;
+  const checkEnd = () => {
+    if (C === 0) return Promise.resolve();
+    endCheck = endCheck || decryptRange(C - BLOCK, C).then(() => undefined);
+    return endCheck;
+  };
+
   const cache = new Map(); // chunk number -> Promise of plaintext
   function chunk(index) {
     let p = cache.get(index);
@@ -156,6 +165,7 @@ export async function openDecryptingSource(subtle, cipherSource, getKey, declare
       }
       const end = Math.min(size, offset + length);
       if (offset >= end) return new Uint8Array(0);
+      if (end === size) await checkEnd();
       const first = Math.floor(offset / CHUNK);
       const last = Math.floor((end - 1) / CHUNK);
       if (first === last) {
@@ -178,6 +188,7 @@ export async function openDecryptingSource(subtle, cipherSource, getKey, declare
         const plain = await decryptRange(from, Math.min(C, from + step));
         yield plain.subarray(0, Math.min(plain.length, size - from));
       }
+      await checkEnd();
     },
   };
 }

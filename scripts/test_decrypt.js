@@ -474,6 +474,27 @@ await guard('decrypting sources', async () => {
   check('damage in the last block (the padding): DecryptError when the end is read', isKind(await outcome(() => lb.read(96, 4)), DecryptError));
   check('negative or fractional offsets are refused', isKind(await outcome(() => stale.read(-1, 5)), DecryptError) && isKind(await outcome(() => stale.read(1.5, 5)), DecryptError));
 
+  // Sizes that end exactly on a chunk (64 KiB) or stream-piece boundary never touch the padding block
+  // through a normal read; the end must still be checked.
+  for (const n of [65536, 131072]) {
+    const plainN = synthPlain(n);
+    const cipherN = await synthCipher(plainN);
+    const okSrc = await openDecryptingSource(subtle, memorySource(cipherN), () => Promise.resolve(synthKey), n);
+    check('size ' + n + ' (ends on a chunk boundary): reads fine with the right key and the size from the index',
+      okSrc.size === n && eqBytes(await okSrc.read(0, n), plainN));
+    const wrongN = await openDecryptingSource(subtle, memorySource(cipherN), () => Promise.resolve(otherKey), n);
+    check('size ' + n + ': the wrong key is DecryptError on a read that stops exactly at the end', isKind(await outcome(() => wrongN.read(0, n)), DecryptError));
+    const badEnd = cipherN.slice();
+    badEnd[badEnd.length - 3] ^= 0x44;
+    const badSrc = await openDecryptingSource(subtle, memorySource(badEnd), () => Promise.resolve(synthKey), n);
+    check('size ' + n + ': a damaged last block is DecryptError for read()', isKind(await outcome(() => badSrc.read(0, n)), DecryptError));
+    const badStream = await openDecryptingSource(subtle, memorySource(badEnd), () => Promise.resolve(synthKey), n);
+    check('size ' + n + ': a damaged last block is DecryptError for stream() with pieces that end exactly at the data',
+      isKind(await outcome(async () => { for await (const c of badStream.stream(65536)) if (c.length === 0) break; }), DecryptError));
+    const wrongStream = await openDecryptingSource(subtle, memorySource(cipherN), () => Promise.resolve(otherKey), n);
+    check('size ' + n + ': the wrong key is DecryptError for stream()', isKind(await outcome(async () => { for await (const c of wrongStream.stream(32768)) if (c.length === 0) break; }), DecryptError));
+  }
+
   // CBC has no checksum: damage in the middle is NOT detected, and only two blocks change.
   const bigPlain = synthPlain(40000);
   const bigCipher = await synthCipher(bigPlain);
