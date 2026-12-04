@@ -18,9 +18,18 @@ jobs:
           node-version: "22"
       - name: Guards
         run: python3 scripts/check.py
+      - name: Build the fixture backup
+        if: ${{ always() && hashFiles('scripts/make_fixture.py') != '' }}
+        run: python3 scripts/make_fixture.py
       - name: Backup reader tests
         if: ${{ always() && hashFiles('scripts/test_reader.js') != '' }}
         run: node scripts/test_reader.js
+      - name: Build the encrypted fixture backup
+        if: ${{ always() && hashFiles('scripts/make_fixture.py') != '' }}
+        run: python3 scripts/make_fixture.py --encrypted
+      - name: Encrypted backup reader tests
+        if: ${{ always() && hashFiles('scripts/test_decrypt.js') != '' }}
+        run: node scripts/test_decrypt.js
       - name: Mac helper tests
         if: ${{ always() }}
         run: python3 scripts/test_helper.py
