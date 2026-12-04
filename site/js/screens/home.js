@@ -24,6 +24,6 @@ export function render(root) {
   );
   root.append(privacy, limits, el("p", "This is an early test version. Do not rely on it yet."));
   const actions = el("div", null, "actions");
-  actions.append(linkButton("Start: make a backup", "#/guide"), linkButton("I already have a backup folder", "#/pick", "secondary"));
+  actions.append(linkButton("Start: make a backup", "#/guide"), linkButton("I already have a backup folder", "#/pick", "secondary"), linkButton("Use the Mac helper instead", "#/helper", "secondary"));
   root.append(actions);
 }

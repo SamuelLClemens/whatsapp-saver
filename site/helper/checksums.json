@@ -1,0 +1,14 @@
+{
+ "add-to-photos.sh": {
+  "bytes": 14873,
+  "sha256": "4f1eb0afb00c0e9697a4de248d37c7e2c12443856b086c0cdfba73053234dc2e"
+ },
+ "save-whatsapp-media.sh": {
+  "bytes": 18044,
+  "sha256": "27851f774439425a26078f54de9cb3854bf8d4e611548ae4ba8a2ff6fa355fc1"
+ },
+ "whatsapp-saver-helper.zip": {
+  "bytes": 34547,
+  "sha256": "dc88942da9e362c4224a3f6b075c9095915349367f5dd85cf6298365cc0ff982"
+ }
+}
