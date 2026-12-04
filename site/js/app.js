@@ -1,0 +1,42 @@
+// Router and boot. One module per screen lives in js/screens/. Keep this file under 300 lines.
+import { initUpdates, currentVersion } from "./lib/update.js";
+
+const ROUTES = {
+  "/": () => import("./screens/home.js"),
+};
+const NOT_FOUND = () => import("./screens/notfound.js");
+
+const view = document.getElementById("view");
+
+async function show() {
+  const path = location.hash.replace(/^#/, "") || "/";
+  const load = ROUTES[path] || NOT_FOUND;
+  try {
+    const screen = await load();
+    view.replaceChildren();
+    screen.render(view);
+  } catch (err) {
+    view.replaceChildren();
+    const p = document.createElement("p");
+    p.textContent = "This screen could not be loaded. Reload the page to try again.";
+    view.append(p);
+  }
+  const h1 = view.querySelector("h1");
+  if (h1) { h1.tabIndex = -1; h1.focus({ preventScroll: true }); }
+}
+
+function setVersion(v) {
+  document.getElementById("version").textContent = v || "unknown";
+}
+
+window.addEventListener("hashchange", show);
+show();
+
+currentVersion().then(setVersion);
+initUpdates({
+  onReady(reload) {
+    const bar = document.getElementById("update");
+    bar.hidden = false;
+    document.getElementById("update-go").onclick = reload;
+  },
+});
