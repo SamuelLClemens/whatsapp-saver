@@ -8,10 +8,13 @@
 - S1 site skeleton (router, service worker, update check, CSP) | PR 4 | `b17f3bb`
 - S6 encrypted backup reader | PR 5 | `2cc4994`
 - S5a Mac helper script, its test and the `shell` guard | PR 6 | `e0bf746`
+- CI: zsh on the runner, so the helper test runs there | PR 7 | `52d72dd`
+- S7a Photos import script and its test | PR 9 | `c9376cc`
+- S4 web flow (guide, pick, password, save, done; folder and ZIP writers) | PR 10 | `ae9a429`
 
 ## In flight when this was written
-- S5a follow-up: zsh on the CI runner, so the helper test runs in CI (requested, not merged).
-- S4 web flow (guide, pick, password, save, done) | in build on `feat/s4-web-flow`.
+- S5b helper page (route `/helper`, served script copies, zip, SHA-256) | in build on
+  `feat/s5b-helper-page`.
 
 ## Verified
 - On `main` at `2cc4994`: `scripts/check.py` 7 of 7 ok (8 of 8 with `shell` at `e0bf746`); `scripts/test_reader.js` 45 of 45 under
@@ -22,18 +25,22 @@
 - S5a at `104f56b` (the tree merged as `e0bf746`): `scripts/test_helper.py` 41 passed, 0 failed, 0 skipped on this Mac
   (macOS 13.7.8), run by the session and again by the parent; the script was read in full.
 - Free route (D8): a file fetched with `curl` carries no quarantine flag (measured on this Mac,
-  4 sources in the plan).
+  4 sources in the plan). U9 measured: a zipped `.command` keeps its executable bit, inherits
+  the quarantine flag and is rejected as unsigned until allowed once.
+- On `main` at `ae9a429`, run by the parent session: `check.py` 8 of 8, `test_helper.py` 41 of
+  41, `test_photos.py` 47 of 47, browser flow test 70 of 70; three 375 px screenshots viewed.
 
 ## Not done / known issues
 - Nothing is deployed. No preview address exists (gate G3).
 - Nothing is measured on a real backup: U1 to U6 and U8 are open. Every reader and the helper
   have only seen invented fixture data. The real database layout may differ (17 assumptions
   are listed in `docs/slices/S5.md`).
-- The Ubuntu CI runner has no zsh, so at `e0bf746` the helper's 41 checks run on a Mac only.
-- S5b (helper page with the paste line and the zipped `.command`, unknown U9), S7 (to the
-  phone) and S8 (launch) are not started.
+- No real Photos import has run: 12 assumptions in `docs/slices/S7.md` wait for the owner's
+  first run in `--test` mode.
+- The browser flow test is local only. Safari, Firefox and real folder dialogs are untested.
+- S8 (launch) is not started. S7b (the phone steps on the helper page) is part of S5b.
 - The ZimPost plan does not list this tool yet.
-- Finished worktrees under `.claude/worktrees/` (s1, s2, s3, s6) and their local branches
+- Finished worktrees under `.claude/worktrees/` (s1, s2, s3, s5, s6) and their local branches
   still exist. The owner approves the deletion list first.
 
 ## Open decisions (need the owner)
@@ -49,11 +56,10 @@
 ## Next session prompt
 > Model: Sonnet. Effort: medium.
 > Open in: /Users/zim/Claude Code/Whatsapp-saver (not the workspace root).
-> Read CLAUDE.md and docs/HANDOFF.md. Run `git fetch` and check the S5a zsh follow-up and the S4 branch
-> `feat/s4-web-flow`: confirm what merged, rerun the guards and tests on `main`, and update the
-> status lines in docs/PLAN.md. Then run /slice for S5b "helper page" (after S4 and S5a are on
-> `main`): `site/js/screens/helper.js`, the served script copy with its SHA-256, the zipped
-> `.command`, and the test for U9.
-> Done when: both routes work from a local server on this Mac with the synthetic backup, the
-> page shows the script's SHA-256, and the guards are green in CI.
-> Out of scope: S7, S8, any real backup data. Owner steps (decisions 1 to 3) are walkthroughs.
+> Read CLAUDE.md and docs/HANDOFF.md. Run `git fetch` and check the S5b branch
+> `feat/s5b-helper-page`: confirm what merged, rerun the guards and tests on `main`, and update
+> the status lines in docs/PLAN.md. Then walk the owner through the first real runs, one tiny
+> step per message: the probe (`docs/feasibility.md`), the web flow (`docs/slices/S4.md`), the
+> helper by both routes, and the Photos script in `--test` mode (`docs/slices/S7.md`).
+> Done when: the owner's counts are recorded (counts only) and U1 to U6 and U8 are answered.
+> Out of scope: S8 until gates G1 and G3 are decided. No real data in any file or log.
