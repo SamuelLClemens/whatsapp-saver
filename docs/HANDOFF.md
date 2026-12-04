@@ -19,7 +19,8 @@
 ## Open decisions (need the owner)
 1. G1 Legal: public name, address and disclaimer (a name containing "WhatsApp" is a trademark
    question) | goes to Omer Hanegbi or Omri Siri; Claude gives no advice on it.
-2. G2 Money: Apple Developer Program, 99 USD per year, to sign the Mac helper | decide in S5.
+2. G2 Money: closed on 2026-12-04. The owner pays nothing; the helper ships unsigned by two
+   free routes (decision D8 in the plan).
 3. G3 Hosting: Cloudflare Pages project and address | owner steps in S1.
 4. Look and feel | default in the plan; set with the owner in S1.
 

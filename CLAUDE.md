@@ -37,7 +37,7 @@ Media comes first. Chat text is a later, smaller goal. iPhone first; Android and
   (exempt from size limits; versions recorded in `docs/PLAN.md`).
 - `site/css/tokens.css` (colour, type, spacing, radius, light and dark) and `site/css/app.css`.
 - `site/sw.js` reads `site/asset-manifest.json`; its `version` names the cache.
-- `helper/`: the Mac helper source (from slice S5).
+- `helper/`: the Mac helper, a plain zsh script using only what macOS ships (slice S5).
 - Repo root: `scripts/check.py` (guards), `scripts/build-manifest.py`.
 
 ## Hard rules
@@ -62,7 +62,8 @@ Media comes first. Chat text is a later, smaller goal. iPhone first; Android and
 - Owner steps (GitHub, Cloudflare, domain, Apple) are done by the owner, one tiny step per
   message with the exact link and a table of field and value. Claude never types or sees
   passwords or keys.
-- Money decisions (for example an Apple Developer Program fee) belong to the owner.
+- The project is free to build and to use (decision D8): no Apple Developer Program, no paid
+  signing, no paid service. Any cost at all needs a new owner decision first.
 
 ## Verify (proof, not claims)
 - Guards: `python3 scripts/check.py` (parse, size, bytes, manifest, network, dashes, vendor).
