@@ -207,6 +207,8 @@ def main():
         skip("the whole helper test", "no zsh on this machine (the helper needs it)"); return
     if not shutil.which("sqlite3"):
         skip("the whole helper test", "no sqlite3 command on this machine (the helper needs it)"); return
+    if not shutil.which("xattr"):
+        skip("xattr comparison of the backup folder", "no xattr command here (macOS only); listing, sizes, modes, times and SHA-256 are still compared")
     has_plutil = bool(shutil.which("plutil"))
     if not has_plutil:
         skip("binary Manifest.plist cases", "no plutil here; XML plists are tested, the helper reads them without plutil")
