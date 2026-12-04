@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'">
+<title>Decrypt test (local only, never published)</title>
+</head>
+<body>
+<h1>Encrypted backup reader tests</h1>
+<p>Local test page. Serve the repo root from 127.0.0.1 (WebCrypto needs a secure page), build both fixtures first, then open this page. It reads only the invented fixtures and sends nothing anywhere.</p>
+<pre id="out">Running...</pre>
+<script type="module" src="page.js"></script>
+</body>
+</html>
