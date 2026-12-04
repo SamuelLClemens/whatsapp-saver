@@ -2,7 +2,8 @@
 
 Single source of truth for this repo. Global rules in `~/.claude/CLAUDE.md` also apply.
 Plan and slice roadmap: `docs/PLAN.md`. Last session: `docs/HANDOFF.md`.
-"Whatsapp-saver" is a working name only (gate G1 in the plan decides the public name).
+The name people see is "Zimsaved" (owner, 2026-12-05, plan D11); "Whatsapp-saver" stays the
+repository and folder name. It is not a public app: it is a ZimPost tool, by invite only (D9).
 
 ## What it is
 A free, private tool that copies the media WhatsApp has already saved on an iPhone (photos,

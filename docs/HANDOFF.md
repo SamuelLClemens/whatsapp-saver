@@ -46,13 +46,11 @@
 - The helper and the web tool name some folders and same-second files differently (see S5).
 - S8 (launch) is not started.
 - The ZimPost plan does not list this tool yet.
-- Finished worktrees under `.claude/worktrees/` (s1, s2, s3, s5, s6) and their local branches
-  still exist. The owner approves the deletion list first.
 
 ## Open decisions (need the owner)
-1. G1 Legal: public name, address and disclaimer (a name containing "WhatsApp" is a trademark
-   question) | goes to Omer Hanegbi or Omri Siri; Claude gives no advice on it.
-2. G3 Hosting: the Cloudflare Pages project and address | a walkthrough, one step per message.
+1. G1: DECIDED by the owner 2026-12-05 (plan D9 to D14: name "Zimsaved", notices, credit).
+   Not built yet: slice S8a.
+2. G3 Hosting: decided (D15, ZimPost subdomain, invite only) | the walkthrough is still to do.
 3. The real-backup test | the owner makes a Finder backup and runs the probe; the steps are in
    `docs/feasibility.md`. It unblocks U1 to U6 and U8 and the "done" line of S4 and S5.
 4. Helper tests in CI on a real Mac | a macOS runner counts against the free minutes of a

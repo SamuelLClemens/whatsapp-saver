@@ -39,16 +39,27 @@ Primary user: an ordinary iPhone owner who is not technical. First real user: th
 | D6 | 2026-12-04 | A real-backup test (S2) comes before any reader code | Three key facts are unverified (see U1 to U7) |
 | D7 | 2026-12-04 | Media first; chat text is backlog | Owner's answer |
 | D8 | 2026-12-04 | No Apple Developer Program, no signing, no notarization. The helper is a plain shell script, offered two free ways: a line to paste into Terminal, and a `.command` file to double-click | Owner: the projects are free and there is no 99 USD for it. A pasted line is not stopped by Gatekeeper (F9), and Terminal needs Full Disk Access on either route, so signing would remove one prompt at most |
+| D9 | 2026-12-05 | Not a public app. It is a ZimPost tool, and ZimPost is by invite only | Owner: "this is not a public app this is for zimpost and zimpost is by invite only" |
+| D10 | 2026-12-05 | The owner makes every decision, legal ones included. Claude lists options without advice and records the answer | Owner: "i make all decisions" |
+| D11 | 2026-12-05 | The name is "Zimsaved" (replaces the working name on every screen) | Owner's own answer in the interview |
+| D12 | 2026-12-05 | Every screen and the helper page show "Not affiliated with or endorsed by WhatsApp or Meta" | Owner's answer |
+| D13 | 2026-12-05 | A short note says the saved files include what other people sent, and to keep them private | Owner's answer |
+| D14 | 2026-12-05 | The open-source reference (WhatsApp-Chat-Exporter) gets a one-line credit with a link | Owner's answer |
+| D15 | 2026-12-05 | Reached from inside ZimPost only, shown to signed-in invited people, like ZimplyTax. Hosted on a free Cloudflare Pages project at a ZimPost subdomain | Owner's answers (access, hosting) |
+| D16 | 2026-12-05 | The real-backup test is the next session. The "Test version" banner comes off after the owner's own run works by the web page and by the helper | Owner's answers |
+| D17 | 2026-12-05 | No Mac runner in CI; helper and browser tests stay local. The look is signed as built. The commit email stays as it is while the repository is private | Owner's answers |
+| D18 | 2026-12-05 | The 5 finished worktrees and 7 local branches are deleted | Owner approved the list in `docs/audit-2026-12-05.md` |
 
 ## Gates (nothing goes public before these)
-- G1 Legal: the public name and address (a name with "WhatsApp" in it is a trademark question),
+- G1 DECIDED by the owner on 2026-12-05 (D9 to D14); the text changes are slice S8a below.
+  Original wording: the public name and address (a name with "WhatsApp" in it is a trademark question),
   WhatsApp's terms, and the disclaimer wording. Goes to Omer Hanegbi or Omri Siri. Claude gives
   no advice on it. Until signed: working name only, "Test version" on every screen, no link
   from ZimPost.
 - G2 Money: CLOSED on 2026-12-04 by decision D8. The owner pays nothing; the helper ships
   unsigned through the two free routes. No slice may add a cost without a new owner decision.
-- G3 Hosting: Cloudflare Pages project and address (for example a zimpost.com subdomain).
-  Owner steps, walked through in slice S1.
+- G3 Hosting: DECIDED 2026-12-05 (D15): Cloudflare Pages at a ZimPost subdomain, linked from
+  inside ZimPost only. The owner steps (a walkthrough) are still to do.
 
 ## The leader: what was taken from it
 iMazing is the leader for this job. Taken from it: work from a local backup (its own or an
@@ -256,6 +267,14 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
   assumptions about Photos wait for the owner's first run (`docs/slices/S7.md`). MEASURED:
   `touch -t` to an earlier time moves the creation time too; the Photos dictionary has
   `import`, `make new album or folder` and a writable `date`.
+
+### S8a Name and notices (decisions D11 to D14)
+- Goal: the screens say "Zimsaved", carry the not-affiliated line, the note about other
+  people's media and the credit line.
+- Files: `site/index.html`, `site/manifest.webmanifest`, `site/js/screens/home.js`, `helper.js`,
+  `done.js`, the helper scripts' visible text, `site/asset-manifest.json`, `CLAUDE.md`.
+- Done when: no screen shows the working name; the three texts are visible at 375 and 1440 px;
+  guards and the two browser tests pass. The repository and folder names do not change.
 
 ### S8 Launch
 - Goal: gates G1 to G3 signed, public name and address set, ZimPost links to it.
