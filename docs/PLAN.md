@@ -149,6 +149,9 @@ no first-hand test. None of these ship as a claim before slice S2 measures them.
 - U8 Does WhatsApp's own "end-to-end encrypted backup" setting change what a Finder backup holds?
 - U9 (for S5b) Does a `.command` file keep its executable bit when downloaded inside a `.zip`,
   and what exactly does macOS 13, 14 and 15 show when it is double-clicked? No source found: test it.
+  MEASURED 2026-12-04 on macOS 13.7.8: the bit is kept by Archive Utility, `ditto` and `unzip`;
+  the unpacked file inherits the quarantine flag; `spctl` rejects it ("no usable signature"), so
+  the person allows it once. The wording of the prompt on macOS 14 and 15 is still open.
 
 ## Look and tokens
 Default until slice S1 sets them with the owner: plain, calm and friendly, light and dark,
@@ -197,8 +200,13 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
   and ZIP parts as the download fallback elsewhere. Until S2 is measured, the guide covers both
   cases: a direct pick, and "copy the folder out of `~/Library` with Finder first".
 - Verify: screens at 375 and 1440; network log with zero outside requests; owner's counts.
-- Status: in build since 2026-12-04 on `feat/s4-web-flow`. It opens backups through
-  `openBackup` (S6), so it includes the password step.
+- Status: MERGED 2026-12-04 (PR 10, `ae9a429`). Browser test `tools/flow-test/run-chrome.py`:
+  70 of 70 checks in headless Chrome, run by the builder and again by the parent session (plain
+  and encrypted fixture to a folder, second run skips all, cancel and resume, ZIP parts, 40
+  screenshots at 375 and 1440, no outside request). Writer tests 24 of 24 under Node in CI.
+  The browser test is local only (not in CI). ZIP parts are 256 MiB; a file of 4 GiB or more is
+  refused (no ZIP64). Not verified: a real backup, real folder dialogs, Safari and Firefox
+  (`docs/slices/S4.md`). The owner's own run is still open.
 
 ### S5 Mac helper (free route, decision D8)
 - Goal: copy the media to `~/Pictures/WhatsApp Saved/` and open it, with nothing to buy or install.
@@ -213,9 +221,10 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
 - Done when: it runs on the synthetic backup in tests and on the owner's Mac by both routes.
 - Verify: `zsh -n` parse check in the guards; a run log with counts only.
 - Status: S5a MERGED 2026-12-04 (PR 6, `e0bf746`), 41 of 41 helper checks on this Mac (macOS
-  13.7.8). The Ubuntu CI runner has no zsh, so CI ran only the static scan at the merge; a
-  follow-up installs zsh there. The plain-backup route only: an encrypted backup stops with the
-  steps to make a plain one. S5b is not started. Not yet run on a real backup.
+  13.7.8). CI installs zsh and runs the helper test since PR 7 (`52d72dd`): 40 passed, 2 skipped
+  on Ubuntu (no `xattr`, no `plutil`). The plain-backup route only: an encrypted backup stops
+  with the steps to make a plain one. S5b is in build since 2026-12-04 on
+  `feat/s5b-helper-page`. Not yet run on a real backup.
 
 ### S6 Encrypted backups
 - Goal: the web flow opens an encrypted backup with the person's password.
@@ -230,7 +239,17 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
 ### S7 To the phone
 - Goal: get the saved folder into the phone's photo library (import into Photos on the Mac so
   iCloud Photos carries it), with a clear warning about duplicates and storage.
+- S7a script: `helper/add-to-photos.sh`, `helper/Add To Photos.command`, `scripts/test_photos.py`.
+  It asks for a typed `yes`, has a `--test` mode (five items, one test album), makes one Photos
+  folder with one album per chat, sets each item's date from its file name and keeps a ledger
+  so a second run imports nothing twice. Chat names and paths reach AppleScript as arguments
+  only. S7b: the steps on the helper page (part of S5b).
 - Done when: the owner sees a test album on their iPhone.
+- Status: S7a MERGED 2026-12-04 (PR 9, `c9376cc`), 47 of 47 checks on this Mac, 44 passed and 2
+  skipped in CI. No real import has run: a stand-in replaces `osascript` in the tests, and 12
+  assumptions about Photos wait for the owner's first run (`docs/slices/S7.md`). MEASURED:
+  `touch -t` to an earlier time moves the creation time too; the Photos dictionary has
+  `import`, `make new album or folder` and a writable `date`.
 
 ### S8 Launch
 - Goal: gates G1 to G3 signed, public name and address set, ZimPost links to it.
