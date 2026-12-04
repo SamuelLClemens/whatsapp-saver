@@ -4,6 +4,10 @@ __pycache__/
 .shots/
 # Never commit a real backup, real media or anything read from one.
 private/
+MobileSync/
+WhatsApp Saved/
+.env
+.env.*
 out/
 fixture-out/
 fixture-out-enc/

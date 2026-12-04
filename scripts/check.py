@@ -13,6 +13,8 @@ Each check exists because the failure it catches actually shipped in an earlier 
                It also scans the served copies in site/helper/, which people run straight from the web.
   - helper:    the files the helper page serves (site/helper/) must equal a fresh build from helper/;
                otherwise the page would show a hash for, or hand out, a script that is not the one in the repo.
+  - data:      the rule "no real backup data in a commit" had only .gitignore behind it (audit of 2026-12-05,
+               nothing had leaked); this fails on a tracked or unignored database, backup or media file.
 Add a new check only when a real failure ships; document it here.
 """
 import importlib.util, json, os, re, shutil, subprocess, sys
@@ -224,9 +226,36 @@ def check_helper():
         errs.append("fix: python3 scripts/build-helper.py --write")
     return errs
 
+# The privacy rule for the repo itself: nothing read from a real backup is ever committed.
+# .gitignore is the first wall; this guard is the second, because `git add -f` walks past an ignore rule.
+DATA_SUFFIX = {".sqlite", ".db", ".plist", ".mdbackup", ".crypt14", ".crypt15", ".vcf", ".zip",
+               ".jpg", ".jpeg", ".png", ".heic", ".gif", ".webp", ".mp4", ".mov", ".3gp",
+               ".opus", ".m4a", ".mp3", ".aac", ".ogg", ".pdf"}
+DATA_ALLOWED = {"site/helper/whatsapp-saver-helper.zip"}   # built from helper/ and checked by the helper guard
+HASHED_NAME = re.compile(r"^[0-9a-f]{40}$")                # how a backup names its files (SHA-1)
+
+def check_data():
+    """No backup, database or media file among the tracked or about-to-be-added files."""
+    r = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-co", "--exclude-standard", "-z"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        print("      data: skipped, not a git checkout")
+        return []
+    errs = []
+    for path in sorted(p for p in r.stdout.split("\0") if p):
+        if path in DATA_ALLOWED:
+            continue
+        name = path.rsplit("/", 1)[-1]
+        lower = name.lower()
+        suffix = "." + lower.rsplit(".", 1)[-1] if "." in lower else ""
+        if suffix in DATA_SUFFIX or ".sqlite" in lower or HASHED_NAME.match(lower):
+            errs.append(f"{path}: looks like backup data or media; fixtures are built by "
+                        "scripts/make_fixture.py, never committed (or add it to DATA_ALLOWED with a reason)")
+    return errs
+
 CHECKS = [("parse", check_parse), ("size", check_size), ("bytes", check_bytes),
           ("manifest", check_manifest), ("network", check_network), ("dashes", check_dashes),
-          ("vendor", check_vendor), ("shell", check_shell), ("helper", check_helper)]
+          ("vendor", check_vendor), ("shell", check_shell), ("helper", check_helper), ("data", check_data)]
 
 def main():
     failed = 0
