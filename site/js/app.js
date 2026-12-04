@@ -3,6 +3,10 @@ import { initUpdates, currentVersion } from "./lib/update.js";
 
 const ROUTES = {
   "/": () => import("./screens/home.js"),
+  "/guide": () => import("./screens/guide.js"),
+  "/pick": () => import("./screens/pick.js"),
+  "/progress": () => import("./screens/progress.js"),
+  "/done": () => import("./screens/done.js"),
 };
 const NOT_FOUND = () => import("./screens/notfound.js");
 

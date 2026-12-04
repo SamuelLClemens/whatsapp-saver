@@ -1,16 +1,7 @@
 // Home screen: says in plain words what the tool will do and that nothing leaves the device.
-function el(tag, text, cls) {
-  const e = document.createElement(tag);
-  if (text) e.textContent = text;
-  if (cls) e.className = cls;
-  return e;
-}
+import { el, list as listOf, linkButton } from "../lib/dom.js";
 
-function list(items) {
-  const ul = el("ul");
-  for (const t of items) ul.append(el("li", t));
-  return ul;
-}
+const list = (items) => listOf("ul", items);
 
 export function render(root) {
   root.append(
@@ -31,8 +22,8 @@ export function render(root) {
       "It cannot promise that everything is recovered.",
     ]),
   );
-  root.append(
-    privacy, limits,
-    el("p", "This is an early test version. Choosing a backup is not built yet and will arrive in a later version."),
-  );
+  root.append(privacy, limits, el("p", "This is an early test version. Do not rely on it yet."));
+  const actions = el("div", null, "actions");
+  actions.append(linkButton("Start: make a backup", "#/guide"), linkButton("I already have a backup folder", "#/pick", "secondary"));
+  root.append(actions);
 }
