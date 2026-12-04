@@ -11,6 +11,10 @@
   --banner-bg: #fff3c4;
   --banner-text: #4a3b00;
   --focus: #0b5bd3;
+  --error: #9b1c1c;
+  --error-bg: #fdecec;
+  --ok: #166534;
+  --ok-bg: #e8f5ec;
 
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --fs-s: 0.9375rem;
@@ -41,5 +45,9 @@
     --banner-bg: #4a3b00;
     --banner-text: #ffefb0;
     --focus: #8ab4ff;
+    --error: #ffb4ab;
+    --error-bg: #3b1614;
+    --ok: #86efac;
+    --ok-bg: #13301d;
   }
 }
