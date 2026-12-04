@@ -66,7 +66,8 @@ Media comes first. Chat text is a later, smaller goal. iPhone first; Android and
   signing, no paid service. Any cost at all needs a new owner decision first.
 
 ## Verify (proof, not claims)
-- Guards: `python3 scripts/check.py` (parse, size, bytes, manifest, network, dashes, vendor).
+- Guards: `python3 scripts/check.py` (parse, size, bytes, manifest, network, dashes, vendor, shell,
+  helper, data).
   Must pass before a PR.
 - Parse-check edited JS: `jsc -m FILE` (no Node on this machine; `jsc` lives at
   `/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc`). Node runs in CI.
