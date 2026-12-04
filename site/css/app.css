@@ -1,0 +1,31 @@
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: var(--fs-m)/var(--lh) var(--font);
+  min-height: 100vh; display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.skip { position: absolute; left: var(--sp-2); top: -4rem; background: var(--surface); padding: var(--sp-3) var(--sp-4); border-radius: var(--radius); }
+.skip:focus { top: var(--sp-2); }
+.banner { background: var(--banner-bg); color: var(--banner-text); padding: var(--sp-3) var(--sp-4); font-size: var(--fs-s); text-align: center; }
+.update { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; justify-content: center; padding: var(--sp-3) var(--sp-4); background: var(--surface); border-bottom: 1px solid var(--line); }
+.update[hidden] { display: none; }
+.top { padding: var(--sp-4); max-width: var(--measure); width: 100%; margin: 0 auto; }
+.brand, main p > a { display: inline-flex; align-items: center; min-height: var(--tap); }
+.brand { font-weight: 700; color: var(--text); text-decoration: none; font-size: var(--fs-m); }
+main { flex: 1; width: 100%; max-width: var(--measure); margin: 0 auto; padding: var(--sp-4) var(--sp-4) var(--sp-6); overflow-wrap: anywhere; }
+main:focus { outline: none; }
+h1 { font-size: var(--fs-xl); line-height: 1.2; margin: 0 0 var(--sp-4); }
+h2 { font-size: var(--fs-l); line-height: 1.25; margin: var(--sp-5) 0 var(--sp-3); }
+p, ul { margin: 0 0 var(--sp-4); }
+ul { padding-left: var(--sp-5); }
+li { margin-bottom: var(--sp-2); }
+a { color: var(--accent); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--sp-4) var(--sp-5); margin: var(--sp-5) 0; }
+.card h2 { margin-top: 0; }
+.btn { min-height: var(--tap); padding: 0 var(--sp-5); border: 0; border-radius: var(--radius); background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.foot { max-width: var(--measure); width: 100%; margin: 0 auto; padding: var(--sp-4); color: var(--muted); font-size: var(--fs-s); }
+.foot p { margin: 0 0 var(--sp-1); }
+.noscript { padding: var(--sp-4); }
