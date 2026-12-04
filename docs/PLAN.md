@@ -165,6 +165,9 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
   version" banner; guards are green in CI; a reload works offline.
 - Verify: headless Chrome at 375 and 1440, light and dark; the network log shows same-origin
   requests only; the owner is walked through the Cloudflare Pages steps (G3).
+- Status: code MERGED 2026-12-04 (PR 4, `b17f3bb`), 42 of 42 screen checks in the session's
+  report (`docs/slices/S1.md`), CI green. Not deployed: the Cloudflare Pages steps (G3) wait
+  for the owner, so no preview address exists yet.
 
 ### S2 Real-backup test
 - Goal: turn U1 to U8 into measured values on the owner's Mac. Nothing from the backup enters the repo.
@@ -174,25 +177,32 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
   records how the web page takes the backup (direct pick, or "copy it first with Finder").
 - Verify: the probe output (counts only) is pasted into `docs/feasibility.md`. The owner makes
   the backup in a walkthrough, one step per message.
+- Status: tools MERGED 2026-12-04 (PR 2, `7e1a83b`). U7 is measured (yes, on synthetic data).
+  U1 to U6 and U8 still wait for the owner's run; the walkthrough is in `docs/feasibility.md`.
 
 ### S3 Fixture and reader core
 - Goal: code that reads a backup and lists every WhatsApp media file with its chat and date.
 - Files: `scripts/make_fixture.py` (builds a fake backup from invented chats), `site/js/backup/manifest.js`,
-  `site/js/backup/whatsapp.js`, a pinned SQLite reader in `site/js/vendor/`, `scripts/test_reader.js`.
+  `site/js/backup/whatsapp.js`, `site/js/backup/sqlite-read.js`, `scripts/test_reader.js`.
 - Done when: the reader lists every fixture file correctly and the tests pass in CI.
-- Verify: `scripts/test_reader.js` output; vendor SHA-256 recorded here.
+- Verify: `scripts/test_reader.js` output.
+- Status: MERGED 2026-12-04 (PR 1, `2f0125b`), 45 of 45 checks under `jsc` and in CI. The
+  SQLite reader is the project's own small read-only one: no vendor file, so no hash to pin.
 
-### S4 Web flow, unencrypted backups
+### S4 Web flow, plain and encrypted backups
 - Goal: guide, pick, progress, done. Output named like `Chat name/2026-11/2026-11-30 14.05.12.jpg`.
 - Files: `site/js/screens/guide.js`, `pick.js`, `progress.js`, `done.js`, `site/js/lib/save.js`.
-- Done when: a full run on the fixture works in headless Chrome, and the owner completes a run
-  on their own backup. Saving uses the folder picker in Chrome and Edge and a download fallback
-  elsewhere (design fixed by S2).
+- Done when: a full run on the plain and the encrypted fixture works in headless Chrome, and the
+  owner completes a run on their own backup. Saving uses the folder picker in Chrome and Edge
+  and ZIP parts as the download fallback elsewhere. Until S2 is measured, the guide covers both
+  cases: a direct pick, and "copy the folder out of `~/Library` with Finder first".
 - Verify: screens at 375 and 1440; network log with zero outside requests; owner's counts.
+- Status: in build since 2026-12-04 on `feat/s4-web-flow`. It opens backups through
+  `openBackup` (S6), so it includes the password step.
 
 ### S5 Mac helper (free route, decision D8)
 - Goal: copy the media to `~/Pictures/WhatsApp Saved/` and open it, with nothing to buy or install.
-- S5a script (session started 2026-12-04): `helper/save-whatsapp-media.sh` (zsh plus built-in
+- S5a script: `helper/save-whatsapp-media.sh` (zsh plus built-in
   `sqlite3`, no network call, read-only on the backup), `helper/Save WhatsApp Media.command`
   (double-click wrapper), `scripts/test_helper.py`, a `shell` guard in `scripts/check.py`.
 - S5b page (after S1 and S5a merge): `site/js/screens/helper.js` with two honest routes.
@@ -202,11 +212,20 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
   The page shows the script's SHA-256 and a link to read the script before running it.
 - Done when: it runs on the synthetic backup in tests and on the owner's Mac by both routes.
 - Verify: `zsh -n` parse check in the guards; a run log with counts only.
+- Status: S5a MERGED 2026-12-04 (PR 6, `e0bf746`), 41 of 41 helper checks on this Mac (macOS
+  13.7.8). The Ubuntu CI runner has no zsh, so CI ran only the static scan at the merge; a
+  follow-up installs zsh there. The plain-backup route only: an encrypted backup stops with the
+  steps to make a plain one. S5b is not started. Not yet run on a real backup.
 
 ### S6 Encrypted backups
 - Goal: the web flow opens an encrypted backup with the person's password.
-- Files: `site/js/backup/keybag.js`, `site/js/backup/decrypt.worker.js`, encrypted fixture.
+- Files: `site/js/backup/bplist.js`, `keybag.js`, `decrypt.js` (no worker yet: WebCrypto
+  does the heavy work off the main thread; add one in S4 only if a real backup stalls the page),
+  `scripts/make_fixture.py --encrypted`, `scripts/test_decrypt.js`, `tools/decrypt-test/`.
 - Done when: known-answer tests pass and a full fixture run works. The password is never stored.
+- Status: reader MERGED 2026-12-04 (PR 5, `2cc4994`), 153 of 153 checks under Node in CI and in
+  headless Chrome (`docs/slices/S6.md`). The password screen is part of S4. Not yet tried on a
+  real encrypted backup.
 
 ### S7 To the phone
 - Goal: get the saved folder into the phone's photo library (import into Photos on the Mac so
