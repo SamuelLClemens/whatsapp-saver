@@ -1,4 +1,8 @@
 // Small helpers shared by the screens. No storage, no network.
+
+/** Owner decision D13: shown on the home, done and helper screens. */
+export const OTHERS_NOTE = 'The saved files include photos, videos and messages that other people sent you. Keep them private.';
+
 export function el(tag, text, cls) {
   const e = document.createElement(tag);
   if (text !== undefined && text !== null && text !== '') e.textContent = text;
