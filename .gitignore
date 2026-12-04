@@ -6,6 +6,7 @@ __pycache__/
 private/
 out/
 fixture-out/
+fixture-out-enc/
 Manifest.db
 Manifest.plist
 ChatStorage.sqlite*
