@@ -12,6 +12,7 @@
 - S7a Photos import script and its test | PR 9 | `c9376cc`
 - S4 web flow (guide, pick, password, save, done; folder and ZIP writers) | PR 10 | `ae9a429`
 - S5b helper page (route `/helper`, served scripts, ZIP, SHA-256 list, `_headers`) | PR 12 | `282dde3`
+- Audit 2026-12-05: `data` guard (10 guards now) | PR 14 | `e762fb3`; report `docs/audit-2026-12-05.md`
 
 ## In flight
 - Nothing. Every slice that does not need the owner is built and merged.
