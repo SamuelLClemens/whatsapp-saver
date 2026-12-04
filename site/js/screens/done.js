@@ -1,5 +1,5 @@
 // Done screen: what was saved, skipped and failed, where the files are, what to do next.
-import { el, list, linkButton, plural, fmtBytes } from '../lib/dom.js';
+import { el, list, linkButton, plural, fmtBytes, OTHERS_NOTE } from '../lib/dom.js';
 import { session, clearBackup } from '../lib/session.js';
 
 const WHY = {
@@ -60,6 +60,7 @@ export function render(root) {
   if (r.kind === 'folder') steps.push('You can run the tool again on the same backup and the same folder. Files that are already there are skipped, so it carries on where it stopped.');
   steps.push('If you made a copy of the backup on the Desktop, move it to the Bin when you are done. It holds a copy of everything on your phone.');
   steps.push('Your iPhone and your backup were not changed.');
+  steps.push(OTHERS_NOTE);
   next.append(list('ul', steps));
   root.append(next);
 

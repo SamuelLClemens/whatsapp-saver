@@ -21,7 +21,7 @@ import cdp  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent.parent
 SITE = ROOT / "site"
 SHOTS = Path.home() / "Library" / "Caches" / "nomadic-audit" / "shots-s5b"
-SAVE, PHOTOS, ZIP = "save-whatsapp-media.sh", "add-to-photos.sh", "whatsapp-saver-helper.zip"
+SAVE, PHOTOS, ZIP = "save-whatsapp-media.sh", "add-to-photos.sh", "zimsaved-helper.zip"
 failures = total = 0
 
 def check(name, ok, detail=""):

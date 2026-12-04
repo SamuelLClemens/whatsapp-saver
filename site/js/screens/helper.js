@@ -1,10 +1,10 @@
 // Mac helper screen: two free routes (a line pasted into Terminal, or a zipped .command file), honest about
 // every prompt macOS shows. Addresses are built from the page's own address, so the page names no other host.
-import { el, list, linkButton, button, fmtBytes } from '../lib/dom.js';
+import { el, list, linkButton, button, fmtBytes, OTHERS_NOTE } from '../lib/dom.js';
 
 const SAVE = 'save-whatsapp-media.sh';
 const PHOTOS = 'add-to-photos.sh';
-const ZIP = 'whatsapp-saver-helper.zip';
+const ZIP = 'zimsaved-helper.zip';
 
 /** Address of a served helper file: the page's own origin, never a literal host. */
 const url = (name) => new URL('helper/' + name, location.href).href;
@@ -113,7 +113,7 @@ export function render(root) {
   const b = el('div');
   b.append(list('ol', [
     'Download the ZIP file below and double-click it to unpack it.',
-    'Open the folder "WhatsApp Saver Helper" and double-click "Save WhatsApp Media.command".',
+    'Open the folder "Zimsaved Helper" and double-click "Save WhatsApp Media.command".',
     'macOS blocks it the first time, because the file is not signed. On macOS 15, open System Settings, Privacy and Security, and press "Open Anyway". On macOS 14 and earlier, Control-click the file and choose Open.',
   ]));
   const dl = el('a', 'Download the helper (ZIP)', 'btn');
@@ -166,6 +166,7 @@ export function render(root) {
       'It prints counts only, never chat names or file names.',
       'It cannot open a backup that has a password, and it cannot save media that is not in the backup.',
       'Step 2 sends only photos and videos (jpg, jpeg, png, heic, gif, mp4 and mov). Voice notes and documents stay where they are.',
+      OTHERS_NOTE,
     ]),
   );
   root.append(does);

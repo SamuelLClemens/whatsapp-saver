@@ -275,6 +275,11 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
   `done.js`, the helper scripts' visible text, `site/asset-manifest.json`, `CLAUDE.md`.
 - Done when: no screen shows the working name; the three texts are visible at 375 and 1440 px;
   guards and the two browser tests pass. The repository and folder names do not change.
+- Status: BUILT 2026-12-05 (branch `feat/s8a-zimsaved-name`). Guards 10 of 10, browser flow 70 of
+  70, helper page 22 of 22, screenshots at 375 and 1440 px viewed. The download is now
+  `zimsaved-helper.zip` with the folder "Zimsaved Helper". Left as they were, because they name
+  what is saved and not the tool: the script names, the folder `WhatsApp Saved` and the ZIP part
+  names. The service worker cache prefix also stays.
 
 ### S8 Launch
 - Goal: gates G1 to G3 signed, public name and address set, ZimPost links to it.
