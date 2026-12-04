@@ -1,0 +1,23 @@
+name: guards
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  guards:
+    runs-on: ubuntu-latest
+    steps:
+      # Actions are pinned to full commit SHAs (checked against GitHub on 2026-12-04); tags can move.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: Guards
+        run: python3 scripts/check.py
+      - name: Backup reader tests
+        if: ${{ always() && hashFiles('scripts/test_reader.js') != '' }}
+        run: node scripts/test_reader.js
