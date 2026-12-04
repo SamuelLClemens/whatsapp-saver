@@ -1,0 +1,190 @@
+# Whatsapp-saver: plan
+
+Created 2026-12-04 by `/kickoff`. Rules: `CLAUDE.md`. Last session: `docs/HANDOFF.md`.
+
+## Goal
+One sentence: a person gets every photo, video, voice note and document that WhatsApp has
+already saved on their iPhone onto their own computer, sorted by chat and date, without sending
+anything to anyone.
+
+Primary user: an ordinary iPhone owner who is not technical. First real user: the owner.
+
+## Interview answers (owner, 2026-12-04)
+| Question | Answer |
+|---|---|
+| Which phone first | iPhone |
+| Where the media ends up | Computer, or phone, or both |
+| How to start the Mac helper | Double-click a file |
+| What the first version copies | Media. Chat text can come too, but it is less the purpose |
+| Where it lives | Its own project, on ZimPost as a tool, like ZimplyTax |
+| How the public tool works | Both: a web page and a Mac helper file |
+| Code home | Private GitHub repo, set up like ZimplyTax (approved) |
+| Folder name | Whatsapp-saver |
+
+## Out of scope for version 1
+- Android and Windows (backlog B2, B3). Chat text (backlog B1).
+- Anything that changes the phone, the backup or WhatsApp itself.
+- Recovering media that was deleted from the phone or never downloaded: a backup does not hold it.
+- Cloud backups (iCloud). Only a local backup on the person's computer.
+
+## Decisions
+| No. | Date | Decision | Reason |
+|---|---|---|---|
+| D1 | 2026-12-04 | Read a local Finder backup; no phone app | Apple does not let one app read another app's files, so a phone-only tool cannot reach the media |
+| D2 | 2026-12-04 | Build both routes: web page and Mac helper | Owner's choice. The web page installs nothing; the helper covers cases the browser cannot |
+| D3 | 2026-12-04 | No server, nothing uploaded, CSP `connect-src 'self'` | Same promise as ZimplyTax; the media includes other people's photos and messages |
+| D4 | 2026-12-04 | Own repo and own site; ZimPost only links to it | Owner: "it will live in zimpost as a tool like zimplytax" |
+| D5 | 2026-12-04 | `site/` layout, guards and CI copied from ZimplyTax | One shape across the owner's tools |
+| D6 | 2026-12-04 | A real-backup test (S2) comes before any reader code | Three key facts are unverified (see U1 to U7) |
+| D7 | 2026-12-04 | Media first; chat text is backlog | Owner's answer |
+
+## Gates (nothing goes public before these)
+- G1 Legal: the public name and address (a name with "WhatsApp" in it is a trademark question),
+  WhatsApp's terms, and the disclaimer wording. Goes to Omer Hanegbi or Omri Siri. Claude gives
+  no advice on it. Until signed: working name only, "Test version" on every screen, no link
+  from ZimPost.
+- G2 Money: signing the Mac helper so Macs open it without warnings needs the Apple Developer
+  Program (99 USD per year, sources in F6). Owner decides in slice S5.
+- G3 Hosting: Cloudflare Pages project and address (for example a zimpost.com subdomain).
+  Owner steps, walked through in slice S1.
+
+## The leader: what was taken from it
+iMazing is the leader for this job. Taken from it: work from a local backup (its own or an
+existing Finder backup), offer a bulk "export attachments" for photos, videos, audio and
+documents, and organise by chat. Not taken: paid subscription, chat export to PDF or Excel.
+Source: https://imazing.com/guides/how-to-export-whatsapp-chats-from-iphone-to-your-computer-as-pdf-excel-csv-or-rsmf
+The free open-source reference is WhatsApp-Chat-Exporter (MIT licence), read for the format only:
+https://github.com/KnugiHK/WhatsApp-Chat-Exporter
+
+## Facts and sources (research of 2026-12-04)
+Status: CONFIRMED means three or more independent sources agree. UNVERIFIED means fewer, or
+no first-hand test. None of these ship as a claim before slice S2 measures them.
+
+- F1 CONFIRMED. A Mac keeps iPhone backups in `~/Library/Application Support/MobileSync/Backup/<device id>`.
+  Files have hashed names (SHA-1 of "domain-relativePath", inside a folder named by the first
+  two characters) and `Manifest.db` (SQLite, table `Files`: fileID, domain, relativePath, flags,
+  file) is the index. Windows has two possible folders. Apple publishes no path.
+  https://github.com/jsharkey13/iphone_backup_decrypt , https://github.com/KnugiHK/Whatsapp-Chat-Exporter ,
+  https://github.com/dnicolson/ios , https://dariusf.github.io/ios-backups
+- F2 CONFIRMED from code, not from WhatsApp. WhatsApp's data is in the backup domain
+  `AppDomainGroup-group.net.whatsapp.WhatsApp.shared`: `ChatStorage.sqlite` plus media under
+  `Message/Media/`. Mapping a file to its chat and date uses `ZWAMEDIAITEM.ZMEDIALOCALPATH`,
+  `ZWAMESSAGE.ZMESSAGEDATE` (seconds since 2001-01-01, add 978307200) and
+  `ZWACHATSESSION.ZPARTNERNAME` / `ZCONTACTJID`.
+  https://github.com/KnugiHK/WhatsApp-Chat-Exporter/blob/main/Whatsapp_Chat_Exporter/ios_media_handler.py ,
+  https://github.com/KnugiHK/WhatsApp-Chat-Exporter/blob/main/Whatsapp_Chat_Exporter/ios_handler.py ,
+  https://medium.com/@Med1um1/extracting-whatsapp-messages-from-backups-with-code-examples-49186de94ab4 ,
+  https://isc.sans.edu/diary/21363
+- F3 CONFIRMED. An encrypted backup has `IsEncrypted`, a keybag and `ManifestKey` in
+  `Manifest.plist`. Keys come from the password by PBKDF2-SHA256 (10,000,000 rounds) then
+  PBKDF2-SHA1 (10,000 rounds); keys are AES-wrapped; files and `Manifest.db` are AES-CBC.
+  Browsers offer PBKDF2, AES-KW and AES-CBC in WebCrypto.
+  https://github.com/jsharkey13/iphone_backup_decrypt , https://github.com/dunhamsteve/ios ,
+  https://www.oreilly.com/library/view/practical-mobile-forensics/9781788839198/6c69c5a8-5226-4211-916e-9a56fd7bdd2c.xhtml ,
+  https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/wrapKey
+  ESTIMATED (reasoning, not measured): WebCrypto decrypts a whole file at once, so very large
+  videos may not fit in memory, and the key step may take a long time.
+- F4 CONFIRMED. Terminal needs Full Disk Access to read the backup folder. Chrome and Edge
+  refuse to open anything under `~/Library` or Application Support with the folder picker
+  (`showDirectoryPicker`).
+  https://github.com/KnugiHK/Whatsapp-Chat-Exporter , https://discussions.apple.com/thread/256152634 ,
+  https://chromium.googlesource.com/chromium/src/+/main/chrome/browser/file_system_access/chrome_file_system_access_permission_context.cc ,
+  https://developer.mozilla.org/en-US/docs/Web/API/Window/showDirectoryPicker
+- F5 CONFIRMED. `showDirectoryPicker` and writing to a chosen folder work in Chrome and Edge
+  only. Safari and Firefox do not have them. `input webkitdirectory` (read only) works in all three.
+  https://caniuse.com/mdn-api_window_showdirectorypicker ,
+  https://developer.chrome.com/docs/capabilities/web-apis/file-system-access ,
+  https://developer.mozilla.org/en-US/docs/Web/API/Window/showDirectoryPicker
+- F6 CONFIRMED. A downloaded, unsigned file on macOS 15 or later opens only through System
+  Settings, Privacy and Security, "Open Anyway". A stock Mac has no Python (`/usr/bin/python3`
+  asks to install developer tools). Signing and notarizing needs the Apple Developer Program,
+  99 USD per year.
+  https://support.apple.com/en-lb/guide/mac-help/mchleab3a043/15.0/mac/15.5 ,
+  https://eclecticlight.co/2024/10/01/living-without-notarization/ ,
+  https://www.idownloadblog.com/2024/08/07/apple-macos-sequoia-gatekeeper-change-install-unsigned-apps-mac/ ,
+  https://developer.apple.com/programs/ , https://docs.python.org/3/using/mac.html
+- F7 UNVERIFIED. WhatsApp's own options: "Save to Photos" (believed to act on new media only,
+  no WhatsApp source found), "Export chat" with media (one chat at a time; the limits quoted
+  online come from third-party sites), no official bulk media export found.
+- F8 UNVERIFIED (3 sources, none official). Android keeps the media as ordinary files in
+  `Android/media/com.whatsapp/WhatsApp/Media`. https://forum.fairphone.com/t/fp5-cannot-access-wa-media-folder/118716
+
+## Unknowns that slice S2 must measure
+- U1 Is the owner's backup encrypted (Finder's "Encrypt local backup" box)?
+- U2 How many files are in a real backup, and how big are `Manifest.db` and `ChatStorage.sqlite`?
+- U3 Can Safari or Chrome read the real backup folder through `input webkitdirectory`, or is it blocked?
+- U4 Does a Finder copy of the backup folder (outside `~/Library`) read without Full Disk Access,
+  in a browser and in Terminal?
+- U5 What does `ZMEDIALOCALPATH` look like on current WhatsApp, and does the database ship
+  with a `-wal` file?
+- U6 How long does a browser take to list the folder (the count from U2)?
+- U7 Does the built-in `/usr/bin/sqlite3` read `Manifest.db`? If yes, the helper needs no Python.
+- U8 Does WhatsApp's own "end-to-end encrypted backup" setting change what a Finder backup holds?
+
+## Look and tokens
+Default until slice S1 sets them with the owner: plain, calm and friendly, light and dark,
+large touch targets, one accent colour, the same family feel as the ZimPost tools. All colours,
+type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
+
+## Slice roadmap (one session each)
+### S1 Skeleton that deploys
+- Goal: an empty but real site, live on a preview address, that can update itself.
+- Files: `site/index.html`, `site/css/tokens.css`, `site/css/app.css`, `site/js/app.js`,
+  `site/js/screens/home.js`, `site/js/lib/update.js`, `site/sw.js`, `site/manifest.webmanifest`,
+  `site/asset-manifest.json`, `site/_headers` (CSP).
+- Done when: the preview address shows the home screen with a version line and the "Test
+  version" banner; guards are green in CI; a reload works offline.
+- Verify: headless Chrome at 375 and 1440, light and dark; the network log shows same-origin
+  requests only; the owner is walked through the Cloudflare Pages steps (G3).
+
+### S2 Real-backup test
+- Goal: turn U1 to U8 into measured values on the owner's Mac. Nothing from the backup enters the repo.
+- Files: `scripts/probe_backup.py` (read-only, prints counts and sizes only),
+  `tools/pick-test/index.html` (a local test page, never published), `docs/feasibility.md`.
+- Done when: every unknown has a measured value or "blocked" with the reason, and the plan
+  records how the web page takes the backup (direct pick, or "copy it first with Finder").
+- Verify: the probe output (counts only) is pasted into `docs/feasibility.md`. The owner makes
+  the backup in a walkthrough, one step per message.
+
+### S3 Fixture and reader core
+- Goal: code that reads a backup and lists every WhatsApp media file with its chat and date.
+- Files: `scripts/make_fixture.py` (builds a fake backup from invented chats), `site/js/backup/manifest.js`,
+  `site/js/backup/whatsapp.js`, a pinned SQLite reader in `site/js/vendor/`, `scripts/test_reader.js`.
+- Done when: the reader lists every fixture file correctly and the tests pass in CI.
+- Verify: `scripts/test_reader.js` output; vendor SHA-256 recorded here.
+
+### S4 Web flow, unencrypted backups
+- Goal: guide, pick, progress, done. Output named like `Chat name/2026-11/2026-11-30 14.05.12.jpg`.
+- Files: `site/js/screens/guide.js`, `pick.js`, `progress.js`, `done.js`, `site/js/lib/save.js`.
+- Done when: a full run on the fixture works in headless Chrome, and the owner completes a run
+  on their own backup. Saving uses the folder picker in Chrome and Edge and a download fallback
+  elsewhere (design fixed by S2).
+- Verify: screens at 375 and 1440; network log with zero outside requests; owner's counts.
+
+### S5 Mac helper
+- Goal: a file to double-click that copies the media to `~/Pictures/WhatsApp Saved/` and opens it.
+- Files: `helper/Save WhatsApp Media.command` (shell plus built-in `sqlite3` if U7 holds),
+  `site/js/screens/helper.js` (download page with honest steps: Open Anyway, Full Disk Access).
+- Done when: it runs on the fixture and on the owner's Mac. Owner decides G2 (signing).
+- Verify: `zsh -n` parse check added to the guards; a run log with counts only.
+
+### S6 Encrypted backups
+- Goal: the web flow opens an encrypted backup with the person's password.
+- Files: `site/js/backup/keybag.js`, `site/js/backup/decrypt.worker.js`, encrypted fixture.
+- Done when: known-answer tests pass and a full fixture run works. The password is never stored.
+
+### S7 To the phone
+- Goal: get the saved folder into the phone's photo library (import into Photos on the Mac so
+  iCloud Photos carries it), with a clear warning about duplicates and storage.
+- Done when: the owner sees a test album on their iPhone.
+
+### S8 Launch
+- Goal: gates G1 to G3 signed, public name and address set, ZimPost links to it.
+- Verify: live check on a real phone and a real Mac; update delivery proven on an old copy.
+
+## Backlog (an entry leaves only when shipped or dropped by the owner in words)
+- B1 Chat text export (owner, 2026-12-04: "chats can too but that is less the purpose").
+- B2 Windows: backup folders and a guide. B3 Android: a guide for the plain media folder.
+- B4 A signed and notarized Mac app in place of the `.command` file (depends on G2).
+- B5 Link with the ZimPost Phone Checkup: "WhatsApp is filling your storage" leads here.
+- B6 Save straight to the phone only (owner's "computer or phone or both"): needs S7 first.
