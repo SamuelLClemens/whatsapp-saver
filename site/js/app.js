@@ -7,6 +7,7 @@ const ROUTES = {
   "/pick": () => import("./screens/pick.js"),
   "/progress": () => import("./screens/progress.js"),
   "/done": () => import("./screens/done.js"),
+  "/helper": () => import("./screens/helper.js"),
 };
 const NOT_FOUND = () => import("./screens/notfound.js");
 

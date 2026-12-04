@@ -41,3 +41,6 @@ jobs:
       - name: Add to Photos tests
         if: ${{ always() }}
         run: python3 scripts/test_photos.py
+      - name: Helper page build tests
+        if: ${{ always() }}
+        run: python3 scripts/test_build_helper.py

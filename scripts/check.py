@@ -10,6 +10,9 @@ Each check exists because the failure it catches actually shipped in an earlier 
   - dashes:    an em dash shipped in the Almanac UI against the owner's rule.
   - vendor:    self-hosted third-party code must match its recorded SHA-256.
   - shell:     the Mac helper must parse (zsh -n) and must never contain a network command or eval.
+               It also scans the served copies in site/helper/, which people run straight from the web.
+  - helper:    the files the helper page serves (site/helper/) must equal a fresh build from helper/;
+               otherwise the page would show a hash for, or hand out, a script that is not the one in the repo.
 Add a new check only when a real failure ships; document it here.
 """
 import importlib.util, json, os, re, shutil, subprocess, sys
@@ -189,7 +192,8 @@ SHELL_BANNED = re.compile(r"(?<![\w-])(curl|wget|nc|ncat|ssh|scp|sftp|ftp|telnet
 
 def check_shell():
     """zsh -n parse check plus a ban on network commands and eval in helper/*.sh and *.command."""
-    files = sorted(list((ROOT / "helper").glob("*.sh")) + list((ROOT / "helper").glob("*.command")))
+    files = sorted(list((ROOT / "helper").glob("*.sh")) + list((ROOT / "helper").glob("*.command"))
+                   + list((ROOT / "site" / "helper").glob("*.sh")))
     if not files:
         return []
     errs = []
@@ -208,9 +212,21 @@ def check_shell():
         print("      shell: zsh -n skipped, no zsh on this machine (network and eval scan still ran)")
     return errs
 
+def check_helper():
+    """site/helper/ (the two scripts, the zip, checksums.json) must equal a fresh build from helper/."""
+    if not (ROOT / "helper").exists() and not (SITE / "helper").exists():
+        return []
+    spec = importlib.util.spec_from_file_location("build_helper", ROOT / "scripts" / "build-helper.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    errs = mod.stale()
+    if errs:
+        errs.append("fix: python3 scripts/build-helper.py --write")
+    return errs
+
 CHECKS = [("parse", check_parse), ("size", check_size), ("bytes", check_bytes),
           ("manifest", check_manifest), ("network", check_network), ("dashes", check_dashes),
-          ("vendor", check_vendor), ("shell", check_shell)]
+          ("vendor", check_vendor), ("shell", check_shell), ("helper", check_helper)]
 
 def main():
     failed = 0

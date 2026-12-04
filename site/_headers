@@ -9,3 +9,17 @@
 
 /asset-manifest.json
   Cache-Control: no-cache
+
+/helper/save-whatsapp-media.sh
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: no-cache
+
+/helper/add-to-photos.sh
+  Content-Type: text/plain; charset=utf-8
+  Cache-Control: no-cache
+
+/helper/whatsapp-saver-helper.zip
+  Cache-Control: no-cache
+
+/helper/checksums.json
+  Cache-Control: no-cache
