@@ -20,6 +20,7 @@ Primary user: an ordinary iPhone owner who is not technical. First real user: th
 | How the public tool works | Both: a web page and a Mac helper file |
 | Code home | Private GitHub repo, set up like ZimplyTax (approved) |
 | Folder name | Whatsapp-saver |
+| Cost | Free, like every project. No 99 USD Apple membership (owner, 2026-12-04) |
 
 ## Out of scope for version 1
 - Android and Windows (backlog B2, B3). Chat text (backlog B1).
@@ -37,14 +38,15 @@ Primary user: an ordinary iPhone owner who is not technical. First real user: th
 | D5 | 2026-12-04 | `site/` layout, guards and CI copied from ZimplyTax | One shape across the owner's tools |
 | D6 | 2026-12-04 | A real-backup test (S2) comes before any reader code | Three key facts are unverified (see U1 to U7) |
 | D7 | 2026-12-04 | Media first; chat text is backlog | Owner's answer |
+| D8 | 2026-12-04 | No Apple Developer Program, no signing, no notarization. The helper is a plain shell script, offered two free ways: a line to paste into Terminal, and a `.command` file to double-click | Owner: the projects are free and there is no 99 USD for it. A pasted line is not stopped by Gatekeeper (F9), and Terminal needs Full Disk Access on either route, so signing would remove one prompt at most |
 
 ## Gates (nothing goes public before these)
 - G1 Legal: the public name and address (a name with "WhatsApp" in it is a trademark question),
   WhatsApp's terms, and the disclaimer wording. Goes to Omer Hanegbi or Omri Siri. Claude gives
   no advice on it. Until signed: working name only, "Test version" on every screen, no link
   from ZimPost.
-- G2 Money: signing the Mac helper so Macs open it without warnings needs the Apple Developer
-  Program (99 USD per year, sources in F6). Owner decides in slice S5.
+- G2 Money: CLOSED on 2026-12-04 by decision D8. The owner pays nothing; the helper ships
+  unsigned through the two free routes. No slice may add a cost without a new owner decision.
 - G3 Hosting: Cloudflare Pages project and address (for example a zimpost.com subdomain).
   Owner steps, walked through in slice S1.
 
@@ -103,6 +105,31 @@ no first-hand test. None of these ship as a claim before slice S2 measures them.
   https://eclecticlight.co/2024/10/01/living-without-notarization/ ,
   https://www.idownloadblog.com/2024/08/07/apple-macos-sequoia-gatekeeper-change-install-unsigned-apps-mac/ ,
   https://developer.apple.com/programs/ , https://docs.python.org/3/using/mac.html
+- F9 CONFIRMED (4 sources) and MEASURED on this Mac (macOS 13.7.8, 2026-12-04). The quarantine
+  flag is added by the downloading app; `curl` in Terminal does not add it, so Gatekeeper does
+  not stop a script started by a pasted line. Measured: the fetched file carried only
+  `com.apple.provenance` and ran when piped to `zsh`. The same Mac ships `/bin/zsh`,
+  `/usr/bin/sqlite3` (3.39.5), `shasum`, `plutil` and `curl`, so the helper needs nothing installed.
+  One source calls piping a download into a shell poor practice: the page must let the person
+  read the script first and show its SHA-256.
+  https://developer.apple.com/forums/thread/706442 , https://eclecticlight.co/2025/12/08/who-decides-to-quarantine-files/ ,
+  https://scriptingosx.com/2022/04/launching-scripts-2-launching-scripts-from-finder/ ,
+  https://eclecticlight.co/2020/10/29/quarantine-and-the-quarantine-flag/
+- F10 CONFIRMED. From macOS 15 the Control-click, Open shortcut no longer opens unsigned
+  downloads; the person uses System Settings, Privacy and Security, "Open Anyway". That it still
+  works on macOS 14 and earlier is ESTIMATED (the change is described as new in macOS 15).
+  https://developer.apple.com/news/?id=saqachfa , https://mjtsai.com/blog/2024/07/05/sequoia-removes-gatekeeper-contextual-menu-override ,
+  https://www.macrumors.com/2024/08/06/macos-sequoia-gatekeeper-security-change/ ,
+  https://eclecticlight.co/2024/08/10/gatekeeper-and-notarization-in-sequoia/
+- F11 CONFIRMED. Free "ad hoc" signing does not satisfy Gatekeeper and cannot be notarized; a
+  Developer ID needs the paid programme. There is no free way to remove the warning from a
+  downloaded file, only free ways around the download (F9).
+  https://developer.apple.com/forums/thread/722039 , https://developer.apple.com/forums/thread/128166 ,
+  https://developer.apple.com/support/developer-id
+- F12 Routes looked at and not taken. A shared Shortcut with a shell action: reports say it
+  fails even with "Allow Running Scripts" on (ESTIMATED, 2 forum threads). A Homebrew tap: the
+  person must install Homebrew first. A Script Editor file: no source found.
+  https://developers.apple.com/forums/thread/689436
 - F7 UNVERIFIED. WhatsApp's own options: "Save to Photos" (believed to act on new media only,
   no WhatsApp source found), "Export chat" with media (one chat at a time; the limits quoted
   online come from third-party sites), no official bulk media export found.
@@ -120,6 +147,8 @@ no first-hand test. None of these ship as a claim before slice S2 measures them.
 - U6 How long does a browser take to list the folder (the count from U2)?
 - U7 Does the built-in `/usr/bin/sqlite3` read `Manifest.db`? If yes, the helper needs no Python.
 - U8 Does WhatsApp's own "end-to-end encrypted backup" setting change what a Finder backup holds?
+- U9 (for S5b) Does a `.command` file keep its executable bit when downloaded inside a `.zip`,
+  and what exactly does macOS 13, 14 and 15 show when it is double-clicked? No source found: test it.
 
 ## Look and tokens
 Default until slice S1 sets them with the owner: plain, calm and friendly, light and dark,
@@ -161,12 +190,18 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
   elsewhere (design fixed by S2).
 - Verify: screens at 375 and 1440; network log with zero outside requests; owner's counts.
 
-### S5 Mac helper
-- Goal: a file to double-click that copies the media to `~/Pictures/WhatsApp Saved/` and opens it.
-- Files: `helper/Save WhatsApp Media.command` (shell plus built-in `sqlite3` if U7 holds),
-  `site/js/screens/helper.js` (download page with honest steps: Open Anyway, Full Disk Access).
-- Done when: it runs on the fixture and on the owner's Mac. Owner decides G2 (signing).
-- Verify: `zsh -n` parse check added to the guards; a run log with counts only.
+### S5 Mac helper (free route, decision D8)
+- Goal: copy the media to `~/Pictures/WhatsApp Saved/` and open it, with nothing to buy or install.
+- S5a script (session started 2026-12-04): `helper/save-whatsapp-media.sh` (zsh plus built-in
+  `sqlite3`, no network call, read-only on the backup), `helper/Save WhatsApp Media.command`
+  (double-click wrapper), `scripts/test_helper.py`, a `shell` guard in `scripts/check.py`.
+- S5b page (after S1 and S5a merge): `site/js/screens/helper.js` with two honest routes.
+  Route A, recommended: open Terminal, paste one line, press Return (no Gatekeeper prompt).
+  Route B: download the zipped `.command` file, double-click, then "Open Anyway" once
+  (Control-click, Open on macOS 14 and earlier). Both routes show the Full Disk Access steps.
+  The page shows the script's SHA-256 and a link to read the script before running it.
+- Done when: it runs on the synthetic backup in tests and on the owner's Mac by both routes.
+- Verify: `zsh -n` parse check in the guards; a run log with counts only.
 
 ### S6 Encrypted backups
 - Goal: the web flow opens an encrypted backup with the person's password.
@@ -185,6 +220,7 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
 ## Backlog (an entry leaves only when shipped or dropped by the owner in words)
 - B1 Chat text export (owner, 2026-12-04: "chats can too but that is less the purpose").
 - B2 Windows: backup folders and a guide. B3 Android: a guide for the plain media folder.
-- B4 A signed and notarized Mac app in place of the `.command` file (depends on G2).
+- B4 A signed and notarized Mac app in place of the `.command` file. Parked: it needs the paid
+  Apple programme, which the owner declined on 2026-12-04 (D8). Reopen only if that changes.
 - B5 Link with the ZimPost Phone Checkup: "WhatsApp is filling your storage" leads here.
 - B6 Save straight to the phone only (owner's "computer or phone or both"): needs S7 first.
