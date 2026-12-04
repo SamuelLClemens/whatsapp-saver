@@ -1,0 +1,13 @@
+{
+  "name": "Whatsapp-saver (test version)",
+  "short_name": "Whatsapp-saver",
+  "description": "Copies the media WhatsApp saved on your iPhone onto your own computer. Nothing leaves your device.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fafaf7",
+  "theme_color": "#0f766e",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

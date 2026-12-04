@@ -1,0 +1,45 @@
+/* All colour, type, spacing and radius values live here. No other file hard-codes them. */
+:root {
+  color-scheme: light dark;
+  --bg: #fafaf7;
+  --surface: #ffffff;
+  --text: #1c1f1e;
+  --muted: #55605d;
+  --line: #d9ddd9;
+  --accent: #0f766e;
+  --accent-text: #ffffff;
+  --banner-bg: #fff3c4;
+  --banner-text: #4a3b00;
+  --focus: #0b5bd3;
+
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fs-s: 0.9375rem;
+  --fs-m: 1.125rem;
+  --fs-l: 1.5rem;
+  --fs-xl: 2rem;
+  --lh: 1.55;
+
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2.5rem;
+  --radius: 0.75rem;
+  --tap: 3rem;
+  --measure: 40rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121615;
+    --surface: #1b2120;
+    --text: #eef2f0;
+    --muted: #a9b5b1;
+    --line: #333d3b;
+    --accent: #4fd1c5;
+    --accent-text: #06201d;
+    --banner-bg: #4a3b00;
+    --banner-text: #ffefb0;
+    --focus: #8ab4ff;
+  }
+}
