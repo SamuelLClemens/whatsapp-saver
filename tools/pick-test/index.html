@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'">
+<title>Pick test (local only, never published)</title>
+<link rel="stylesheet" href="pick-test.css">
+</head>
+<body>
+<h1>Folder pick test</h1>
+<p>Local test page. It shows counts and times only: no file names, no file content, nothing is sent anywhere.</p>
+<p><label>Choose with a file input (all browsers): <input id="legacy" type="file" webkitdirectory multiple></label></p>
+<p><button id="modern" type="button">Choose with showDirectoryPicker (Chrome, Edge)</button></p>
+<pre id="out">Nothing picked yet.</pre>
+<script src="pick-test.js"></script>
+</body>
+</html>
