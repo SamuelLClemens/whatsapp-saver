@@ -1,0 +1,376 @@
+#!/usr/bin/env python3
+"""Tests for helper/save-whatsapp-media.sh (Python 3 standard library only).
+
+Builds a synthetic iPhone backup from INVENTED chats in a temporary folder, runs the helper on it
+and compares the output tree with the expected one. No real backup data is used anywhere.
+
+Cases: a group chat, non-ASCII and emoji name, a name with / and :, an empty name, odd names (leading
+dot, quote, newline, very long, "Unsorted", ".."), two files in the same second, no extension, a
+message without a date, a message without a chat, an unreferenced media file (also with ".." in its
+manifest path and a repeated file name), a missing file, a reference that tries to leave the output
+folder, an encrypted Manifest.plist, a dry run, a second run, an existing different file, the free
+space check, an unreadable folder, a backup chosen by default, a run started by pipe, Ctrl-C
+clean-up, and that the backup is byte-for-byte and listing-for-listing unchanged at the end.
+
+Skips (said out loud, never silent): no zsh, no sqlite3 command, no plutil (binary plist cases).
+Run: python3 -I scripts/test_helper.py
+"""
+import hashlib, os, plistlib, shutil, signal, sqlite3, subprocess, sys, tempfile, time, unicodedata
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+HELPER = ROOT / "helper" / "save-whatsapp-media.sh"
+WRAPPER = ROOT / "helper" / "Save WhatsApp Media.command"
+ZSH = shutil.which("zsh")
+DOMAIN = "AppDomainGroup-group.net.whatsapp.WhatsApp.shared"
+TZNAME = "Etc/GMT-5"                      # UTC+5, no daylight saving: proves local time is used
+LOCAL = timezone(timedelta(hours=5))
+CORE = 978307200                          # seconds from 1970 to 2001
+
+results = []
+skips = []
+
+def check(name, ok, detail=""):
+    results.append((name, bool(ok), detail))
+    print(("PASS  " if ok else "FAIL  ") + name + ("" if ok else "  :: " + str(detail)[:600]))
+
+def skip(what, why):
+    skips.append((what, why))
+    print(f"SKIP  {what}: {why}")
+
+# ---- the invented backup ----------------------------------------------------------------------
+T1 = 1710498030                           # 2024-03-15 10:20:30 UTC
+T2 = T1 + 20 * 86400
+T3 = 1700000000                           # 2023-11-14 22:13:20 UTC, which is the 15th in UTC+5
+
+def stamp(t): return datetime.fromtimestamp(t, LOCAL).strftime("%Y-%m-%d %H.%M.%S")
+def month(t): return datetime.fromtimestamp(t, LOCAL).strftime("%Y-%m")
+
+CHATS = {  # Z_PK: (jid, partner name)
+    1: ("1203630001@g.us", "Garden Club"),
+    2: ("5550101@s.whatsapp.net", "Zoë \U0001F33B Müller"),
+    3: ("5550102@s.whatsapp.net", "Work/Plans: Q1"),
+    4: ("5550103@s.whatsapp.net", None),
+    5: ("", ""),
+    6: ("5550106@s.whatsapp.net", ".hidden"),
+    7: ("5550107@s.whatsapp.net", "O'Brien"),
+    8: ("5550108@s.whatsapp.net", "Line1\nLine2\x07x"),
+    9: ("5550109@s.whatsapp.net", "L" * 200),
+    10: ("5550110@s.whatsapp.net", "Unsorted"),
+    11: ("5550111@s.whatsapp.net", ".."),
+    12: ("5550112@s.whatsapp.net", 'Odd [1] (2)] \\back `tick` $x "q" *?'),
+}
+# message pk -> (chat pk or None, unix time or None)
+MSGS = {1: (1, T1), 2: (1, T1), 3: (1, T2), 4: (1, None), 5: (1, T1), 6: (2, T3), 7: (2, T1),
+        8: (3, T1), 9: (4, T1), 10: (5, T1), 11: (6, T1), 12: (7, T1), 13: (8, T1), 14: (9, T1),
+        15: (10, T1), 16: (11, T1), 17: (None, T1), 18: (2, T1), 19: (1, T1), 20: (1, T1), 21: (12, T1)}
+# media item pk -> (message pk, local path as WhatsApp stores it, expected relative output or None)
+G = "Garden Club"
+Z = "Zoë \U0001F33B Müller"
+MEDIA = {
+    1: (1, "Media/g/a/u1.jpg", f"{G}/{month(T1)}/{stamp(T1)}.jpg"),
+    2: (2, "Media/g/b/u2.JPG", f"{G}/{month(T1)}/{stamp(T1)} (2).jpg"),
+    3: (3, "Media/g/c/u3.mp4", f"{G}/{month(T2)}/{stamp(T2)}.mp4"),
+    4: (4, "Media/g/d/u4.jpg", f"{G}/No date/Undated 4.jpg"),
+    5: (5, "Media/g/e/u5", f"{G}/{month(T1)}/{stamp(T1)}"),
+    6: (6, "Media/z/a/u6.heic", f"{Z}/{month(T3)}/{stamp(T3)}.heic"),
+    7: (7, "Media/z/b/u7.opus", f"{Z}/{month(T1)}/{stamp(T1)}.opus"),
+    8: (8, "Media/w/a/u8.pdf", f"Work_Plans_ Q1/{month(T1)}/{stamp(T1)}.pdf"),
+    9: (9, "Media/w/b/u9.jpg", f"5550103@s.whatsapp.net/{month(T1)}/{stamp(T1)}.jpg"),
+    10: (10, "Media/w/c/u10.jpg", f"Chat 5/{month(T1)}/{stamp(T1)}.jpg"),
+    11: (11, "Media/w/d/u11.jpg", f"_hidden/{month(T1)}/{stamp(T1)}.jpg"),
+    12: (12, "Media/w/e/u12.jpg", f"O'Brien/{month(T1)}/{stamp(T1)}.jpg"),
+    13: (13, "Media/w/f/u13.jpg", f"Line1_Line2_x/{month(T1)}/{stamp(T1)}.jpg"),
+    14: (14, "Media/w/g/u14.jpg", f"{'L' * 60}/{month(T1)}/{stamp(T1)}.jpg"),
+    15: (15, "Media/w/h/u15.jpg", f"Unsorted (chat)/{month(T1)}/{stamp(T1)}.jpg"),
+    16: (16, "Media/w/i/u16.jpg", f"_./{month(T1)}/{stamp(T1)}.jpg"),
+    17: (17, "Media/w/j/u17.jpg", f"Unsorted/{stamp(T1)}.jpg"),
+    18: (18, "Media/z/c/gone.jpg", None),             # listed in the manifest, no file on disk
+    19: (19, "../../../evil.jpg", None),              # tries to leave the folder, matches nothing
+    20: (20, None, None),                             # no path at all
+    21: (21, "Media/w/k/u21.jpg", f"Odd [1] (2)] \\back `tick` $x \"q\" *?/{month(T1)}/{stamp(T1)}.jpg"),
+}
+ON_DISK_EXTRA = {  # unreferenced media: manifest path -> expected output (decided below)
+    "Message/Media/orphan/xyz.jpg": None,
+    "Message/Media/other/xyz.jpg": None,
+    "Message/Media/../../trick.png": "Unsorted/trick.png",
+}
+
+def fid_of(rel): return hashlib.sha1(f"{DOMAIN}-{rel}".encode()).hexdigest()
+def body(n): return (f"invented-{n}-".encode()) * (n + 3)
+
+def chat_db_bytes(tmp):
+    """ChatStorage.sqlite with its -wal and -shm. The tables live only in the WAL, so a helper
+    that copied the database file alone would find nothing."""
+    d = Path(tempfile.mkdtemp(prefix="chatdb-", dir=tmp))
+    p = d / "ChatStorage.sqlite"
+    c = sqlite3.connect(p)
+    c.execute("PRAGMA journal_mode=WAL"); c.execute("PRAGMA wal_autocheckpoint=0")
+    c.executescript("""
+        CREATE TABLE ZWACHATSESSION (Z_PK INTEGER PRIMARY KEY, ZCONTACTJID TEXT, ZPARTNERNAME TEXT);
+        CREATE TABLE ZWAMESSAGE (Z_PK INTEGER PRIMARY KEY, ZCHATSESSION INTEGER, ZMESSAGEDATE REAL);
+        CREATE TABLE ZWAMEDIAITEM (Z_PK INTEGER PRIMARY KEY, ZMESSAGE INTEGER, ZMEDIALOCALPATH TEXT, ZTITLE TEXT);
+    """)
+    c.executemany("INSERT INTO ZWACHATSESSION VALUES (?,?,?)", [(k, *v) for k, v in CHATS.items()])
+    c.executemany("INSERT INTO ZWAMESSAGE VALUES (?,?,?)",
+                  [(k, ch, None if t is None else t - CORE + 0.75) for k, (ch, t) in MSGS.items()])
+    c.executemany("INSERT INTO ZWAMEDIAITEM VALUES (?,?,?,?)", [(k, m, lp, None) for k, (m, lp, _) in MEDIA.items()])
+    c.commit()
+    out = {n: (d / n).read_bytes() if (d / n).exists() else b"" for n in
+           ("ChatStorage.sqlite", "ChatStorage.sqlite-wal", "ChatStorage.sqlite-shm")}
+    c.close()
+    lone = d / "alone.sqlite"; lone.write_bytes(out["ChatStorage.sqlite"])
+    try:
+        names = [r[0] for r in sqlite3.connect(f"file:{lone}?mode=ro&immutable=1", uri=True)
+                 .execute("SELECT name FROM sqlite_master")]
+    except sqlite3.DatabaseError:
+        names = []
+    out["_needs_wal"] = "ZWAMEDIAITEM" not in names and len(out["ChatStorage.sqlite-wal"]) > 0
+    return out
+
+def build_backup(dest, tmp, encrypted=False, binary_plist=False, with_whatsapp=True):
+    """Returns (backup folder, expected tree {relative path: bytes})."""
+    dest = Path(dest); dest.mkdir(parents=True)
+    rows, expected = [], {}                                   # (fileID, domain, relativePath, flags)
+    def put(domain, rel, data, on_disk=True, flags=1):
+        fid = fid_of(rel) if domain == DOMAIN else hashlib.sha1(f"{domain}-{rel}".encode()).hexdigest()
+        rows.append((fid, domain, rel, flags, b"bplist00-invented"))
+        if on_disk and flags == 1:
+            (dest / fid[:2]).mkdir(exist_ok=True); (dest / fid[:2] / fid).write_bytes(data)
+        return fid
+    if with_whatsapp:
+        cdb = chat_db_bytes(tmp)
+        put(DOMAIN, "ChatStorage.sqlite", cdb["ChatStorage.sqlite"])
+        put(DOMAIN, "ChatStorage.sqlite-wal", cdb["ChatStorage.sqlite-wal"])
+        put(DOMAIN, "ChatStorage.sqlite-shm", cdb["ChatStorage.sqlite-shm"])
+        put(DOMAIN, "Message/Media", b"", on_disk=False, flags=2)
+        for k, (_, lp, out) in MEDIA.items():
+            if lp is None or lp.startswith(".."): continue
+            rel = "Message/" + lp
+            put(DOMAIN, rel, body(k), on_disk=(k != 18))
+            if out: expected[out] = body(k)
+        for n, (rel, out) in enumerate(ON_DISK_EXTRA.items(), start=100):
+            put(DOMAIN, rel, body(n))
+            if out: expected[out] = body(n)
+        pair = sorted(((fid_of(r), 100 + i) for i, r in enumerate(ON_DISK_EXTRA) if r.endswith("xyz.jpg")))
+        expected["Unsorted/xyz.jpg"] = body(pair[0][1])          # lower fileID gets the plain name
+        expected["Unsorted/xyz (2).jpg"] = body(pair[1][1])
+        put(DOMAIN, "Message/Other/note.txt", b"not media")       # not under Message/Media/
+        put("AppDomain-other.example", "Message/Media/x/other.jpg", b"other app")   # other domain
+    conn = sqlite3.connect(dest / "Manifest.db")
+    conn.execute("CREATE TABLE Files (fileID TEXT PRIMARY KEY, domain TEXT, relativePath TEXT, flags INTEGER, file BLOB)")
+    conn.executemany("INSERT INTO Files VALUES (?,?,?,?,?)", rows); conn.commit(); conn.close()
+    fmt = plistlib.FMT_BINARY if binary_plist else plistlib.FMT_XML
+    (dest / "Manifest.plist").write_bytes(plistlib.dumps({"IsEncrypted": encrypted, "Version": "10.0"}, fmt=fmt))
+    (dest / "Info.plist").write_bytes(plistlib.dumps({"Device Name": "Invented Phone"}))
+    (dest / "Status.plist").write_bytes(plistlib.dumps({"IsFullBackup": True}))
+    return dest, expected
+
+# ---- helpers ----------------------------------------------------------------------------------
+def snapshot(folder):
+    snap = {}
+    for p in sorted(Path(folder).rglob("*")):
+        st = p.lstat()
+        digest = hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else ""
+        snap[str(p.relative_to(folder))] = (p.is_dir(), st.st_size if p.is_file() else 0, st.st_mode, st.st_mtime_ns, digest)
+    xa = ""
+    if shutil.which("xattr"):
+        xa = subprocess.run(["xattr", "-lr", str(folder)], capture_output=True, text=True).stdout
+    return snap, xa
+
+def tree(folder):
+    out = {}
+    if not Path(folder).exists(): return out
+    for p in sorted(Path(folder).rglob("*")):
+        if p.is_file():
+            out[unicodedata.normalize("NFC", p.relative_to(folder).as_posix())] = p.read_bytes()
+    return out
+
+def norm(d): return {unicodedata.normalize("NFC", k): v for k, v in d.items()}
+
+def env_for(home, tmpdir, **extra):
+    e = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home), "TMPDIR": str(tmpdir), "TZ": TZNAME}
+    e.update(extra); return e
+
+def run(args, home, tmpdir, stdin=None, script=HELPER, **extra):
+    return subprocess.run([ZSH, str(script), *args], capture_output=True, text=True, timeout=120,
+                          env=env_for(home, tmpdir, **extra), stdin=subprocess.DEVNULL if stdin is None else None,
+                          input=stdin)
+
+def leftovers(tmpdir): return sorted(p.name for p in Path(tmpdir).glob("wa-saver.*"))
+
+SECRETS = ["Garden", "Zoë", "Brien", "Plans", "5550101", "1203630001", "u1.jpg", "orphan", "trick", "hidden"]
+
+def main():
+    if not ZSH:
+        skip("the whole helper test", "no zsh on this machine (the helper needs it)"); return
+    if not shutil.which("sqlite3"):
+        skip("the whole helper test", "no sqlite3 command on this machine (the helper needs it)"); return
+    has_plutil = bool(shutil.which("plutil"))
+    if not has_plutil:
+        skip("binary Manifest.plist cases", "no plutil here; XML plists are tested, the helper reads them without plutil")
+    sandbox = Path(tempfile.mkdtemp(prefix="wa-helper-test-"))
+    try:
+        run_all(sandbox, has_plutil)
+    finally:
+        for p in sandbox.rglob("*"):
+            try: p.chmod(0o755 if p.is_dir() else 0o644)
+            except OSError: pass
+        shutil.rmtree(sandbox, ignore_errors=True)
+
+def run_all(sandbox, has_plutil):
+    home = sandbox / "home"; home.mkdir()
+    tmpd = sandbox / "tmp"; tmpd.mkdir()
+    backup, expected = build_backup(sandbox / "Backup" / "DEVICE-A", sandbox, binary_plist=has_plutil)
+    expected = norm(expected)
+    check("fixture: the chat tables exist only in the WAL (so copying the WAL is required)",
+          chat_db_bytes(sandbox)["_needs_wal"])
+    check("fixture: wrapper and script are executable files", os.access(WRAPPER, os.X_OK) and os.access(HELPER, os.X_OK),
+          "run: chmod +x helper/*.sh helper/*.command and commit the mode")
+    before = snapshot(backup)
+
+    # 1. the full run
+    out1 = sandbox / "out1"
+    r = run(["--backup", str(backup), "--out", str(out1), "--no-open"], home, tmpd)
+    got = tree(out1)
+    check("run 1: exit code 0", r.returncode == 0, r.stdout + r.stderr)
+    check("run 1: output tree equals the expected tree (names and bytes)", got == expected,
+          f"missing {sorted(set(expected) - set(got))}; extra {sorted(set(got) - set(expected))}; "
+          f"wrong bytes {[k for k in expected if k in got and got[k] != expected[k]]}")
+    for want in ("Chats with media: 12", "Files in the backup: 22", "Copied: 21 (", "Skipped (already saved): 0",
+                 "Missing from the backup: 2", "photo 17", "video 1", "audio 1", "document 1", "other 1"):
+        check(f"run 1: summary says '{want}'", want in r.stdout, r.stdout)
+    check("run 1: no chat names, numbers or file names in the output",
+          not any(s in r.stdout + r.stderr for s in SECRETS), r.stdout)
+    check("run 1: nothing was written outside the output folder (no evil.jpg anywhere)",
+          not list(sandbox.rglob("evil.jpg")))
+    check("run 1: no stray part files", not [p for p in out1.rglob("*.part")])
+    check("run 1: private temporary folder removed", leftovers(tmpd) == [], leftovers(tmpd))
+    one = out1 / f"{G}/{month(T1)}/{stamp(T1)}.jpg"
+    check("run 1: file time is the message time in local time",
+          one.exists() and abs(one.stat().st_mtime - T1) < 1, one.stat().st_mtime if one.exists() else "missing")
+
+    # 2. second run: nothing copied twice
+    ino = {k: (p.stat().st_ino, p.stat().st_mtime_ns) for k in expected for p in [out1 / k]}
+    r = run(["--backup", str(backup), "--out", str(out1), "--no-open"], home, tmpd)
+    check("run 2: exit 0, Copied 0, Skipped 21", r.returncode == 0 and "Copied: 0 (" in r.stdout
+          and "Skipped (already saved): 21" in r.stdout, r.stdout + r.stderr)
+    check("run 2: tree unchanged and no file was rewritten", tree(out1) == expected and
+          ino == {k: (p.stat().st_ino, p.stat().st_mtime_ns) for k in expected for p in [out1 / k]})
+
+    # 3. dry run writes nothing
+    out3 = sandbox / "out3"
+    r = run(["--backup", str(backup), "--out", str(out3), "--no-open", "--dry-run"], home, tmpd)
+    check("dry run: exit 0, says nothing was written, output folder not created",
+          r.returncode == 0 and "Dry run: nothing was written." in r.stdout and not out3.exists()
+          and "Would copy: 21 (" in r.stdout, r.stdout + r.stderr)
+
+    # 4. an existing different file is kept, the new one gets a numbered name
+    out4 = sandbox / "out4"; target = out4 / f"{G}/{month(T1)}/{stamp(T1)}.jpg"
+    target.parent.mkdir(parents=True); target.write_bytes(b"the person's own file")
+    r = run(["--backup", str(backup), "--out", str(out4), "--no-open"], home, tmpd)
+    t4 = tree(out4)
+    check("existing different file: kept untouched", target.read_bytes() == b"the person's own file", r.stdout + r.stderr)
+    base4 = f"{G}/{month(T1)}/{stamp(T1)}"
+    check("existing different file: the backup's copies sit beside it under numbered names",
+          t4.get(unicodedata.normalize("NFC", base4 + " (2).jpg")) == body(1)
+          and t4.get(unicodedata.normalize("NFC", base4 + " (2) (2).jpg")) == body(2), sorted(t4))
+    r2 = run(["--backup", str(backup), "--out", str(out4), "--no-open"], home, tmpd)
+    check("existing different file: a re-run copies nothing more", "Copied: 0 (" in r2.stdout and tree(out4) == t4, r2.stdout)
+
+    # 5. started by pipe: the script arrives on standard input
+    out5 = sandbox / "out5"
+    r = subprocess.run([ZSH, "-s", "--", "--backup", str(backup), "--out", str(out5), "--no-open"],
+                       input=HELPER.read_text(), capture_output=True, text=True, timeout=120, env=env_for(home, tmpd))
+    check("piped from stdin: same output tree", r.returncode == 0 and tree(out5) == expected, r.stdout + r.stderr)
+
+    # 6. encrypted backup: clean stop
+    variants = [("xml", False)] + ([("binary", True)] if has_plutil else [])
+    for label, binary in variants:
+        enc, _ = build_backup(sandbox / f"enc-{label}" / "DEVICE-E", sandbox, encrypted=True, binary_plist=binary)
+        out6 = sandbox / f"out6-{label}"
+        r = run(["--backup", str(enc), "--out", str(out6), "--no-open"], home, tmpd)
+        check(f"encrypted ({label} plist): stops with exit 4 and explains how to make an unencrypted backup",
+              r.returncode == 4 and "encrypted backup" in r.stderr and "Encrypt local backup" in r.stderr
+              and not out6.exists(), r.stdout + r.stderr)
+    check("encrypted: no temporary folder left behind", leftovers(tmpd) == [])
+
+    # 7. no WhatsApp in the backup
+    nowa, _ = build_backup(sandbox / "nowa" / "DEVICE-N", sandbox, with_whatsapp=False)
+    r = run(["--backup", str(nowa), "--out", str(sandbox / "out7"), "--no-open"], home, tmpd)
+    check("backup without WhatsApp: plain message, exit 1", r.returncode == 1 and "no WhatsApp data" in r.stderr, r.stderr)
+
+    # 8. free space check
+    out8 = sandbox / "out8"
+    r = run(["--backup", str(backup), "--out", str(out8), "--no-open"], home, tmpd, WA_SAVER_TEST_FREE_KB="1")
+    check("too little free space: exit 5, plain message, nothing created",
+          r.returncode == 5 and "not enough free space" in r.stderr and not out8.exists(), r.stdout + r.stderr)
+
+    # 9. unreadable folder (a permissions stand-in for a missing Full Disk Access grant)
+    if os.geteuid() == 0:
+        skip("unreadable folder case", "running as root, permissions do not apply")
+    else:
+        locked = sandbox / "locked"; locked.mkdir(); locked.chmod(0)
+        r = run(["--backup", str(locked), "--out", str(sandbox / "out9"), "--no-open"], home, tmpd)
+        locked.chmod(0o755)
+        check("unreadable folder: one plain sentence about Full Disk Access, exit 3",
+              r.returncode == 3 and "Full Disk Access" in r.stderr and len(r.stderr.strip().splitlines()) == 1,
+              r.stdout + r.stderr)
+    r = run(["--backup", str(sandbox / "no-such-folder"), "--out", str(sandbox / "out9b"), "--no-open"], home, tmpd)
+    check("missing folder: says it was not found", r.returncode == 1 and "not found" in r.stderr, r.stderr)
+
+    # 10. default backup (newest) and default output folder, under a fake home
+    fh = sandbox / "fakehome"; root = fh / "Library" / "Application Support" / "MobileSync" / "Backup"
+    old, _ = build_backup(root / "OLD", sandbox, with_whatsapp=False)
+    shutil.copytree(backup, root / "NEW")
+    now = time.time(); os.utime(root / "OLD", (now - 5000, now - 5000)); os.utime(root / "NEW", (now, now))
+    r = run(["--no-open"], fh, tmpd)
+    dflt = fh / "Pictures" / "WhatsApp Saved"
+    check("defaults: newest backup read, copied to ~/Pictures/WhatsApp Saved", r.returncode == 0 and tree(dflt) == expected,
+          r.stdout + r.stderr)
+
+    # 11. Ctrl-C: the private folder is removed
+    ctmp = sandbox / "ctmp"; ctmp.mkdir()
+    p = subprocess.Popen([ZSH, str(HELPER), "--backup", str(backup), "--out", str(sandbox / "out11"), "--no-open"],
+                         env=env_for(home, ctmp, WA_SAVER_TEST_SLEEP="60"), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         stdin=subprocess.DEVNULL, start_new_session=True,
+                         preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+    seen = False
+    for _ in range(150):
+        d = list(ctmp.glob("wa-saver.*"))
+        if d and (d[0] / "ChatStorage.sqlite").exists(): seen = True; break
+        time.sleep(0.1)
+    mode = oct((list(ctmp.glob("wa-saver.*")) or [ctmp])[0].stat().st_mode & 0o777)
+    os.killpg(p.pid, signal.SIGINT)
+    try: rc = p.wait(timeout=20)
+    except subprocess.TimeoutExpired: os.killpg(p.pid, signal.SIGKILL); rc = None
+    check("Ctrl-C: private folder existed with mode 700 while running", seen and mode == "0o700", (seen, mode))
+    check("Ctrl-C: helper stops with 130 and removes the private folder, output folder not created",
+          rc == 130 and leftovers(ctmp) == [] and not (sandbox / "out11").exists(), (rc, leftovers(ctmp)))
+
+    # 12. the wrapper passes arguments to the script from its own folder
+    r = subprocess.run([ZSH, str(WRAPPER), "--help"], capture_output=True, text=True, timeout=60,
+                       env=env_for(home, tmpd), stdin=subprocess.DEVNULL)
+    check("wrapper: runs the script next to it (--help)", r.returncode == 0 and "Usage: save-whatsapp-media.sh" in r.stdout,
+          r.stdout + r.stderr)
+
+    # 13. option errors
+    r = run(["--bogus"], home, tmpd)
+    check("unknown option: exit 2", r.returncode == 2, r.stderr)
+
+    check("no private temporary folder left behind by any run (success, failure or stop)", leftovers(tmpd) == [], leftovers(tmpd))
+
+    # 14. last: the backup is unchanged, byte for byte and listing for listing
+    after = snapshot(backup)
+    check("backup folder unchanged after every run (listing, sizes, modes, times, SHA-256, xattr)", after == before,
+          [k for k in set(before[0]) | set(after[0]) if before[0].get(k) != after[0].get(k)][:5])
+    check("backup folder has no new -wal, -shm or other file beside Manifest.db",
+          sorted(os.listdir(backup)) == sorted(k for k in before[0] if "/" not in k))
+
+if __name__ == "__main__":
+    main()
+    failed = [n for n, ok, _ in results if not ok]
+    print(f"\n{len(results) - len(failed)} passed, {len(failed)} failed, {len(skips)} skipped")
+    for what, why in skips: print(f"  skipped {what}: {why}")
+    sys.exit(1 if failed else 0)

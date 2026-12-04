@@ -9,6 +9,7 @@ Each check exists because the failure it catches actually shipped in an earlier 
   - network:   the tool promises no outside calls; a stray fetch would break that silently.
   - dashes:    an em dash shipped in the Almanac UI against the owner's rule.
   - vendor:    self-hosted third-party code must match its recorded SHA-256.
+  - shell:     the Mac helper must parse (zsh -n) and must never contain a network command or eval.
 Add a new check only when a real failure ships; document it here.
 """
 import importlib.util, json, os, re, shutil, subprocess, sys
@@ -145,7 +146,7 @@ def check_network():
             errs.append("site/index.html: script or stylesheet from an outside host")
     return errs
 
-DASH_SCAN_SUFFIX = {".js", ".json", ".html", ".css", ".md", ".py", ".yml", ".webmanifest"}
+DASH_SCAN_SUFFIX = {".js", ".json", ".html", ".css", ".md", ".py", ".yml", ".webmanifest", ".sh", ".command"}
 
 def check_dashes():
     """Owner rule 2026-12-02: no em dash anywhere (one shipped in the Almanac UI)."""
@@ -183,9 +184,33 @@ def check_vendor():
                 errs.append(f"{rel(f)}: vendored file not listed in SHA256SUMS")
     return errs
 
+# The helper promises: no network call of any kind, and no eval of data read from a backup.
+SHELL_BANNED = re.compile(r"(?<![\w-])(curl|wget|nc|ncat|ssh|scp|sftp|ftp|telnet|socat|eval)(?![\w-])|/dev/(tcp|udp)")
+
+def check_shell():
+    """zsh -n parse check plus a ban on network commands and eval in helper/*.sh and *.command."""
+    files = sorted(list((ROOT / "helper").glob("*.sh")) + list((ROOT / "helper").glob("*.command")))
+    if not files:
+        return []
+    errs = []
+    for f in files:
+        for i, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            m = SHELL_BANNED.search(line)
+            if m:
+                errs.append(f"{rel(f)}:{i}: '{m.group(0)}' is not allowed in the helper (no network, no eval)")
+    zsh = shutil.which("zsh")
+    if zsh:
+        for f in files:
+            r = subprocess.run([zsh, "-n", str(f)], capture_output=True, text=True)
+            if r.returncode != 0:
+                errs.append(f"{rel(f)}: zsh -n failed: {(r.stderr or '').strip().splitlines()[:1]}")
+    else:
+        print("      shell: zsh -n skipped, no zsh on this machine (network and eval scan still ran)")
+    return errs
+
 CHECKS = [("parse", check_parse), ("size", check_size), ("bytes", check_bytes),
           ("manifest", check_manifest), ("network", check_network), ("dashes", check_dashes),
-          ("vendor", check_vendor)]
+          ("vendor", check_vendor), ("shell", check_shell)]
 
 def main():
     failed = 0
