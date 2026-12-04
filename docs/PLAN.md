@@ -223,8 +223,14 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
 - Status: S5a MERGED 2026-12-04 (PR 6, `e0bf746`), 41 of 41 helper checks on this Mac (macOS
   13.7.8). CI installs zsh and runs the helper test since PR 7 (`52d72dd`): 40 passed, 2 skipped
   on Ubuntu (no `xattr`, no `plutil`). The plain-backup route only: an encrypted backup stops
-  with the steps to make a plain one. S5b is in build since 2026-12-04 on
-  `feat/s5b-helper-page`. Not yet run on a real backup.
+  with the steps to make a plain one. S5b MERGED 2026-12-04 (PR 12, `282dde3`): route `/helper`,
+  served copies of both scripts and a ZIP under `site/helper/` (built and checked by
+  `scripts/build-helper.py`, guard `helper`), SHA-256 list, `site/_headers`. Helper page test
+  22 of 22 in headless Chrome on this Mac (local only), `test_build_helper.py` 22 of 22 (CI: 20
+  passed, 2 skipped). Not verified: any real backup, the Gatekeeper wording on macOS 14 and 15,
+  the Full Disk Access prompt, and that the host applies `_headers`. Known difference: the
+  helper keeps `?` and `"` in a chat folder name where the web tool writes `_`, and the two
+  number same-second files in a different order.
 
 ### S6 Encrypted backups
 - Goal: the web flow opens an encrypted backup with the person's password.
@@ -243,7 +249,7 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
   It asks for a typed `yes`, has a `--test` mode (five items, one test album), makes one Photos
   folder with one album per chat, sets each item's date from its file name and keeps a ledger
   so a second run imports nothing twice. Chat names and paths reach AppleScript as arguments
-  only. S7b: the steps on the helper page (part of S5b).
+  only. S7b: the steps are on the helper page (shipped with S5b, PR 12).
 - Done when: the owner sees a test album on their iPhone.
 - Status: S7a MERGED 2026-12-04 (PR 9, `c9376cc`), 47 of 47 checks on this Mac, 44 passed and 2
   skipped in CI. No real import has run: a stand-in replaces `osascript` in the tests, and 12
