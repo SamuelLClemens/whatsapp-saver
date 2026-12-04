@@ -1,0 +1,18 @@
+{
+ "version": "87119d8dff",
+ "files": {
+  "index.html": "9bd9c7df7d1a",
+  "sw.js": "93ce00ac74bd",
+  "css/app.css": "08d69a96df5b",
+  "css/tokens.css": "98c99e5f542d",
+  "js/app.js": "79ab0a51ce81",
+  "js/backup/manifest.js": "7f9b8da478ee",
+  "js/backup/sqlite-read.js": "d99431846dd6",
+  "js/backup/whatsapp.js": "37118224319b",
+  "js/lib/update.js": "716031daf1c3",
+  "js/screens/home.js": "27c5d9adfabd",
+  "js/screens/notfound.js": "48d431dafca0",
+  "manifest.webmanifest": "beff397ba4e0",
+  "icons/icon.svg": "050eebbdfd7a"
+ }
+}
