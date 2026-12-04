@@ -35,3 +35,6 @@ jobs:
       - name: Mac helper tests
         if: ${{ always() }}
         run: python3 scripts/test_helper.py
+      - name: Add to Photos tests
+        if: ${{ always() }}
+        run: python3 scripts/test_photos.py
