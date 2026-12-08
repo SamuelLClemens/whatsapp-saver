@@ -167,6 +167,8 @@ def part2(port):
         env = th.env_for(home, tmpd)
         r = zsh_pipe(base + "helper/" + SAVE, "--backup '%s' --out '%s' --no-open" % (backup, out), env)
         check("Route A, save script, helper-test backup: exit 0 and the tree equals test_helper.py's expected tree", r.returncode == 0 and th.tree(out) == expected, r.stdout + r.stderr)
+        check("Route A, save script, helper-test backup: the verified-copy report equals the reference computed from the copied files",
+              (out / th.REPORT).exists() and th.norm_report((out / th.REPORT).read_text(encoding="utf-8")) == th.expected_report(expected), r.stdout[-300:])
         check("Route A, save script: summary counts equal test_helper.py's (12 chats, 22 files, 21 copied, 2 missing)",
               all(w in r.stdout for w in ("Chats with media: 12", "Files in the backup: 22", "Copied: 21 (", "Missing from the backup: 2")), r.stdout)
         r2 = subprocess.run(["/bin/zsh", str(ROOT / "helper" / SAVE), "--backup", str(backup), "--out", str(sandbox / "out-local"), "--no-open"], capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
@@ -192,6 +194,13 @@ def part2(port):
                 for k, v in t.items():
                     g.setdefault(re.sub(r" \(\d+\)(?=\.[^./]*$|$)", "", k.replace("?", "_").replace('"', "_")), []).append(hashlib.sha256(v).hexdigest())
                 return {k: sorted(v) for k, v in g.items()}
+            import csv, io
+            rows = list(csv.reader(io.StringIO((out2 / th.REPORT).read_text(encoding="utf-8"), newline="")))
+            rep_fold = {}
+            for path_, size_, sha_ in rows[1:]:
+                rep_fold.setdefault(re.sub(r" \(\d+\)(?=\.[^./]*$|$)", "", unicodedata.normalize("NFC", path_).replace("?", "_").replace('"', "_")), []).append(sha_)
+            check("Route A, save script, web fixture: the verified-copy report lists the same files and SHA-256 as the web fixture's originals (same fold)",
+                  rows[0] == ["path", "bytes", "sha256"] and len(rows) - 1 == len(tree) and {k: sorted(v) for k, v in rep_fold.items()} == fold(tree), (len(rows), r.stdout[-200:]))
             check("Route A, save script, web fixture: exit 0; %d files; names and bytes equal the fixture's expected tree (see the fold note)" % len(tree), r.returncode == 0 and fold(got) == fold(tree) and len(got) == len(tree),
                   (r.returncode, len(got), sorted(set(tree) - set(got))[:3], sorted(set(got) - set(tree))[:3], r.stderr[:200]))
         else:
