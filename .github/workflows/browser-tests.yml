@@ -14,12 +14,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Install zsh and sqlite3 (Ubuntu packages, for the helper route test)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq zsh sqlite3
+          # The helper test runs /bin/zsh; Ubuntu puts zsh in /usr/bin and /bin may not resolve to it.
+          [ -x /bin/zsh ] || sudo ln -s "$(command -v zsh)" /bin/zsh
       - name: Browser and tools in use
         run: |
-          which google-chrome zsh sqlite3 python3
           google-chrome --version
-      - name: Install zsh and sqlite3 (Ubuntu packages, for the helper route test)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh sqlite3
+          /bin/zsh --version
+          sqlite3 --version
+          python3 --version
       # Every step below has always(): one failure never hides the others.
       - name: Build the invented fixture backups
         run: python3 scripts/make_fixture.py && python3 scripts/make_fixture.py --encrypted
