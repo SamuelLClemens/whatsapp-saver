@@ -1,6 +1,7 @@
 // Offline shell. The page registers sw.js?v=<manifest version>; that version names the cache,
 // so every release installs a fresh cache. A new worker waits until the person chooses to reload.
-const PREFIX = "whatsapp-saver-";
+const PREFIX = "zimsaved-";
+const OLD_PREFIX = "whatsapp-saver-";   // caches of earlier releases: deleted on activate so none is orphaned
 const VERSION = new URL(self.location.href).searchParams.get("v") || "dev";
 const CACHE = PREFIX + VERSION;
 const SKIP = ["asset-manifest.json", "sw.js"];
@@ -22,7 +23,7 @@ self.addEventListener("message", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil((async () => {
     const names = await caches.keys();
-    await Promise.all(names.filter((n) => n.startsWith(PREFIX) && n !== CACHE).map((n) => caches.delete(n)));
+    await Promise.all(names.filter((n) => (n.startsWith(PREFIX) || n.startsWith(OLD_PREFIX)) && n !== CACHE).map((n) => caches.delete(n)));
     await self.clients.claim();
   })());
 });

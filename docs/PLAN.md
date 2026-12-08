@@ -48,6 +48,9 @@ Primary user: an ordinary iPhone owner who is not technical. First real user: th
 | D15 | 2026-12-05 | Reached from inside ZimPost only, shown to signed-in invited people, like ZimplyTax. Hosted on a free Cloudflare Pages project at a ZimPost subdomain | Owner's answers (access, hosting) |
 | D16 | 2026-12-05 | The real-backup test is the next session. The "Test version" banner comes off after the owner's own run works by the web page and by the helper | Owner's answers |
 | D17 | 2026-12-05 | No Mac runner in CI; helper and browser tests stay local. The look is signed as built. The commit email stays as it is while the repository is private | Owner's answers |
+| D19 | 2026-12-08 | The word "WhatsApp" leaves the tool's own names (folders, scripts, files, screens). It stays only where the tool must name what it reads, and in one plain line (see `docs/naming.md`). Older output folders keep working. Not reviewed by a lawyer | Owner: "remove the name whatsapp from the app and check to make sure this will work" |
+| D20 | 2026-12-08 | The short note about other people's photos stays as it is. One new plain note tells the user that other accounts on the same Mac can open the saved folders and that a temporary working copy can stay behind after a forced stop. Permissions and cleanup are not changed. Owner decision, not reviewed by a lawyer | Owner: "Keep the short note"; "Tell the user only" |
+| D21 | 2026-12-08 | The owner reads and approves the notice texts before the "Test version" banner comes off | Owner: "I read and OK them" |
 | D18 | 2026-12-05 | The 5 finished worktrees and 7 local branches are deleted | Owner approved the list in `docs/audit-2026-12-05.md` |
 
 ## Gates (nothing goes public before these)
@@ -201,7 +204,7 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
 ### S3 Fixture and reader core
 - Goal: code that reads a backup and lists every WhatsApp media file with its chat and date.
 - Files: `scripts/make_fixture.py` (builds a fake backup from invented chats), `site/js/backup/manifest.js`,
-  `site/js/backup/whatsapp.js`, `site/js/backup/sqlite-read.js`, `scripts/test_reader.js`.
+  `site/js/backup/chat-media.js`, `site/js/backup/sqlite-read.js`, `scripts/test_reader.js`.
 - Done when: the reader lists every fixture file correctly and the tests pass in CI.
 - Verify: `scripts/test_reader.js` output.
 - Status: MERGED 2026-12-04 (PR 1, `2f0125b`), 45 of 45 checks under `jsc` and in CI. The
@@ -224,9 +227,9 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
   (`docs/slices/S4.md`). The owner's own run is still open.
 
 ### S5 Mac helper (free route, decision D8)
-- Goal: copy the media to `~/Pictures/WhatsApp Saved/` and open it, with nothing to buy or install.
-- S5a script: `helper/save-whatsapp-media.sh` (zsh plus built-in
-  `sqlite3`, no network call, read-only on the backup), `helper/Save WhatsApp Media.command`
+- Goal: copy the media to `~/Pictures/Zimsaved/` (before ZS-NAME: `~/Pictures/WhatsApp Saved/`, still used when it exists) and open it, with nothing to buy or install.
+- S5a script: `helper/save-media.sh` (zsh plus built-in
+  `sqlite3`, no network call, read-only on the backup), `helper/Save Media.command`
   (double-click wrapper), `scripts/test_helper.py`, a `shell` guard in `scripts/check.py`.
 - S5b page (after S1 and S5a merge): `site/js/screens/helper.js` with two honest routes.
   Route A, recommended: open Terminal, paste one line, press Return (no Gatekeeper prompt).
@@ -289,6 +292,14 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
 - Goal: gates G1 to G3 signed, public name and address set, ZimPost links to it.
 - Verify: live check on a real phone and a real Mac; update delivery proven on an old copy.
 
+### ZS-NAME The word "WhatsApp" leaves the tool's names (2026-12-08)
+- Goal: folders, scripts, files and screens no longer carry the word; the tool still reads the real backup.
+- Status: BUILT 2026-12-08 (branch `claude/zs-name-removal-2afb35`). List of every place where the word stays, and why: `docs/naming.md`.
+  Script is now `save-media.sh`, wrapper `Save Media.command`, default folder `~/Pictures/Zimsaved`,
+  Photos folder `Zimsaved`, ZIP parts `Zimsaved media part N.zip`, module `site/js/backup/chat-media.js`,
+  cache prefix `zimsaved-`. Folders and caches of earlier versions still work (`docs/naming.md`).
+- Notice texts for the owner to read: `reports/week-2026-12-08/legal-interview/zs-notice-texts-plain.md`.
+
 ## Backlog (an entry leaves only when shipped or dropped by the owner in words)
 - B1 Chat text export (owner, 2026-12-04: "chats can too but that is less the purpose").
 - B2 Windows: backup folders and a guide. B3 Android: a guide for the plain media folder.
@@ -299,3 +310,21 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
 - B7 Mac helper: say so when `ChatStorage.sqlite` is in WAL mode and its `-wal` is missing or
   damaged, as the web page does since ZS-P1 (`docs/wal.md`). Today the helper copies the `-wal`
   when it is there and carries on quietly when it is not.
+- B8 THE OWNER'S GOAL (2026-12-08, in the owner's words): "remove the name whatsapp from the app and
+  check to make sure this will work. but it should be able to take the whatsapp media from a phone and
+  download it and delete it, if that is possible. goal is a tool that lets you download all the whatsapp
+  media on the phone and download it to the computer". In short: download all the media from the phone to the
+  computer and, if possible, delete it from the phone afterwards. The download half exists (both routes).
+  The delete half is B9. Nothing is built for it.
+- B9 RESEARCH: can the media be deleted from the phone after a verified copy? Nothing is built.
+  - Known from the code today: the tool only reads the backup (Manifest.db is opened read-only) and never
+    touches the phone (CLAUDE.md, privacy promise). Neither route has any connection to the phone, and a
+    Finder backup is a copy, so deleting a file in it would not delete anything on the phone.
+  - UNKNOWN (not measured, fewer than three sources): whether any way exists, without paid or signed software
+    (D8), for a program on the computer to delete another app's media on an iPhone; whether the chat app offers
+    its own supported way; what a delete would do to the chat history that points at the media; whether a
+    deleted item is recoverable on the phone; what Apple or the chat app's terms say about it (a legal question:
+    Omer Hanegbi or Omri Siri, not answered here).
+  - Safety condition, binding on any future design: never delete before the copy is verified (every file
+    re-read from the computer and compared with the source), and only after the user's explicit yes, typed for
+    that action. Changing the privacy promise ("never touches your phone") needs an owner decision first.

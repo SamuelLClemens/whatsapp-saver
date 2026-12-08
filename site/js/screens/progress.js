@@ -2,7 +2,7 @@
 // Names and content are only passed on to the writer in lib/save.js. Counts are the only thing kept.
 import { el, button, linkButton, setMessage, makeThrottle, fmtBytes, fmtCount, plural } from '../lib/dom.js';
 import { session, clearBackup } from '../lib/session.js';
-import { listWhatsAppMedia, proposeOutputNames } from '../backup/whatsapp.js';
+import { listChatMedia, proposeOutputNames } from '../backup/chat-media.js';
 import { canPickFolder, chooseFolderWriter, createZipWriter, ZIP_PART_BYTES, SaveAborted } from '../lib/save.js';
 
 const KINDS = [
@@ -39,7 +39,7 @@ export function render(root) {
 
   const token = {};
   render.current = token;
-  listWhatsAppMedia(session.backup.getSource).then(
+  listChatMedia(session.backup.getSource).then(
     (listing) => {
       if (render.current !== token) return;
       session.listing = listing;
@@ -50,9 +50,9 @@ export function render(root) {
     () => {
       if (render.current !== token) return;
       wait.remove();
-      root.querySelector('h1').textContent = 'No WhatsApp media found';
+      root.querySelector('h1').textContent = 'No chat media found';
       const m = el('p');
-      setMessage(m, 'This backup does not seem to hold WhatsApp data, or it could not be read. Check that WhatsApp is installed on this iPhone and that the backup has finished.', 'error');
+      setMessage(m, 'This backup does not seem to hold chat-app data, or it could not be read. Check that the chat app is installed on this iPhone and that the backup has finished.', 'error');
       m.setAttribute('role', 'alert');
       const a = el('div', null, 'actions');
       a.append(linkButton('Choose another folder', '#/pick'));
@@ -80,7 +80,7 @@ function showChoice(root, listing) {
     const w = el('p');
     w.id = 'wal-warning';
     setMessage(w, listing.stats.wal === 'absent'
-      ? 'This backup does not include the file where WhatsApp keeps its newest messages, so media from recent days may be missing from this list. Making a new backup with Finder and choosing the new folder may help. You can still save what is listed here.'
+      ? 'This backup does not include the file where the chat app keeps its newest messages, so media from recent days may be missing from this list. Making a new backup with Finder and choosing the new folder may help. You can still save what is listed here.'
       : 'Some of the newest messages in this backup could not be read, so media from recent days may be missing from this list. To get them, make a new backup with Finder and choose the new folder. You can still save what is listed here.', 'error');
     w.setAttribute('role', 'alert');
     root.append(w);
@@ -111,7 +111,7 @@ function showChoice(root, listing) {
   const unsorted = items.filter((i) => i.date === null).length;
   if (unsorted) notes.push(plural(unsorted, 'file', 'files') + ' cannot be matched to a chat. They go in a folder called Unsorted.');
   if (listing.missing.length) {
-    notes.push(plural(listing.missing.length, 'file is', 'files are') + ' listed by WhatsApp but not in the backup. They were probably deleted from the phone or never downloaded, and cannot be saved.');
+    notes.push(plural(listing.missing.length, 'file is', 'files are') + ' listed by the chat app but not in the backup. They were probably deleted from the phone or never downloaded, and cannot be saved.');
   }
   if (notes.length) {
     const n = el('section', null, 'note');
@@ -126,7 +126,7 @@ function showChoice(root, listing) {
   const how = el('section', null, 'card');
   how.append(el('h2', 'Where the files go'));
   if (canPickFolder()) {
-    how.append(el('p', 'When you press Save, your browser asks you to choose a folder. Make a new empty folder first, for example "WhatsApp media" on your Desktop, and choose it. The files go in one folder per chat, then one folder per month. Nothing in your backup is changed.'));
+    how.append(el('p', 'When you press Save, your browser asks you to choose a folder. Make a new empty folder first, for example "Zimsaved media" on your Desktop, and choose it. The files go in one folder per chat, then one folder per month. Nothing in your backup is changed.'));
   } else {
     how.append(el('p', 'Your browser cannot write into a folder, so the files are downloaded as ZIP files of about ' + Math.round(ZIP_PART_BYTES / (1024 * 1024)) + ' MB each, one after another. Your browser may ask whether this page may download several files: say yes. Open each ZIP when it has finished.'));
   }

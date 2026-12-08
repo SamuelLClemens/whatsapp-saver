@@ -372,10 +372,10 @@ def main():
           const save = await import('/site/js/lib/save.js');
           const pick = await import('/site/js/screens/pick.js');
           const dec = await import('/site/js/backup/decrypt.js');
-          const wa = await import('/site/js/backup/whatsapp.js');
+          const wa = await import('/site/js/backup/chat-media.js');
           const root = await navigator.storage.getDirectory();
           const plain = pick.handleSource(await root.getDirectoryHandle('in-plain'));
-          const list = await wa.listWhatsAppMedia(plain);
+          const list = await wa.listChatMedia(plain);
           const names = wa.proposeOutputNames(list.items, { timeZone: 'utc' });
           const w = save.createZipWriter({ partBytes: 20000, settleMs: 400 });
           for (let i = 0; i < list.items.length; i++) await w.add(names[i], await plain(list.items[i].backupPath));

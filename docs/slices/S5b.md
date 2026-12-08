@@ -34,5 +34,5 @@ Status: built and tested on invented data only. No real backup, no real Photos l
 
 ## Owner steps for the first real run
 Route A: 1. Make an unencrypted Finder backup. 2. Turn on Full Disk Access for Terminal, quit and reopen it. 3. On the page, press Copy for step 1, paste into Terminal, press Return. 4. Report counts only.
-Route B: 1. Download the ZIP, double-click it. 2. Double-click "Save WhatsApp Media.command". 3. When macOS blocks it: macOS 15, System Settings, Privacy and Security, Open Anyway; earlier, Control-click, Open. Write down the exact words macOS shows. 4. Report counts only.
+Route B: 1. Download the ZIP, double-click it. 2. Double-click "Save Media.command". 3. When macOS blocks it: macOS 15, System Settings, Privacy and Security, Open Anyway; earlier, Control-click, Open. Write down the exact words macOS shows. 4. Report counts only.
 Step 2: run the test line first, look at the album "WhatsApp Saved (test)" in Photos and on the iPhone, then the full line.

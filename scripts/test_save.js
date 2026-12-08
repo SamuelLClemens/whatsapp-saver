@@ -153,7 +153,7 @@ check('CRC-32 of nothing is 0', crc32(new Uint8Array(0)) === 0);
   const dir = mkdtempSync(join(tmpdir(), 's4-zip-'));
   try {
     parts.forEach((p) => writeFileSync(join(dir, p.name), p.bytes));
-    check('zip: part names are numbered', parts.every((p, i) => p.name === 'WhatsApp media part ' + (i + 1) + '.zip'));
+    check('zip: part names are numbered', parts.every((p, i) => p.name === 'Zimsaved media part ' + (i + 1) + '.zip'));
     const py = 'import sys,zipfile,hashlib,json,glob\nout={}\nbad=[]\nfor f in sorted(glob.glob(sys.argv[1]+"/*.zip")):\n z=zipfile.ZipFile(f)\n if z.testzip() is not None: bad.append(f)\n for i in z.infolist():\n  d=z.read(i.filename)\n  out[i.filename]=hashlib.sha256(d).hexdigest()+":"+str(len(d))\nprint(json.dumps({"bad":bad,"files":out}))';
     let res = null;
     try { res = JSON.parse(execFileSync('python3', ['-I', '-c', py, dir], { encoding: 'utf8' })); } catch (e) { console.log('info - python3 zipfile check could not run: ' + e.message); }

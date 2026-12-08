@@ -2,7 +2,7 @@
 """Build the files the helper page serves, from the sources in helper/.
 
 Writes four files into site/helper/:
-  save-whatsapp-media.sh, add-to-photos.sh   byte-identical copies of the sources in helper/
+  save-media.sh, add-to-photos.sh   byte-identical copies of the sources in helper/
   zimsaved-helper.zip                  one folder "Zimsaved Helper/" with both scripts and both
                                              .command wrappers, every entry mode 0755
   checksums.json                             SHA-256 and size of the two scripts and the zip
@@ -17,8 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "helper"
 OUT = ROOT / "site" / "helper"
-SCRIPTS = ["save-whatsapp-media.sh", "add-to-photos.sh"]
-WRAPPERS = ["Add To Photos.command", "Save WhatsApp Media.command"]
+SCRIPTS = ["save-media.sh", "add-to-photos.sh"]
+WRAPPERS = ["Add To Photos.command", "Save Media.command"]
 ZIP_NAME = "zimsaved-helper.zip"
 FOLDER = "Zimsaved Helper"
 DATE = (2026, 1, 1, 0, 0, 0)          # fixed: a rebuild gives identical bytes

@@ -3,7 +3,7 @@
 export const session = {
   backup: null,      // { encrypted, getSource, stats } from openBackup
   folderName: '',    // name of the folder the person chose
-  listing: null,     // result of listWhatsAppMedia
+  listing: null,     // result of listChatMedia
   result: null,      // numbers from the last save run
 };
 

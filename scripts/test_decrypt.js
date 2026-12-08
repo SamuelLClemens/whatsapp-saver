@@ -8,7 +8,7 @@
 // Prints one line per check; exit code 3 when a check fails.
 
 import { memorySource, SqliteError } from '../site/js/backup/sqlite-read.js';
-import { listWhatsAppMedia, proposeOutputNames, WA_DOMAIN } from '../site/js/backup/whatsapp.js';
+import { listChatMedia, proposeOutputNames, WA_DOMAIN } from '../site/js/backup/chat-media.js';
 import { parsePlist, resolveKeyedArchive, PlistError, PlistUid } from '../site/js/backup/bplist.js';
 import {
   parseKeybag, unlockKeybag, splitClassKey, isIntegrityFailure, KeybagError, WrongPasswordError, DecryptError,
@@ -523,14 +523,14 @@ await guard('full run', async () => {
   const backup = await openBackup(rawGetter(encFiles), PASSWORD, { onProgress: (e) => events.push(e) });
   check('openBackup: encrypted is true, progress ends with manifest and ready',
     backup.encrypted === true && events.map((e) => e.stage).slice(-2).join() === 'manifest,ready' && events[events.length - 1].files > 200, JSON.stringify(events.slice(-2)));
-  const result = await listWhatsAppMedia(backup.getSource);
-  check('listWhatsAppMedia on the encrypted backup: items equal expected.json exactly (paths, chats, dates, kinds, sizes)', same(result.items, expected.items),
+  const result = await listChatMedia(backup.getSource);
+  check('listChatMedia on the encrypted backup: items equal expected.json exactly (paths, chats, dates, kinds, sizes)', same(result.items, expected.items),
     result.items.length + ' items, expected ' + expected.items.length);
-  check('listWhatsAppMedia: the rows that cannot be read are reported as in the plain fixture', same(result.missing, expected.missing));
-  check('listWhatsAppMedia: no warnings; counts of rows without a path and unreferenced files as expected',
+  check('listChatMedia: the rows that cannot be read are reported as in the plain fixture', same(result.missing, expected.missing));
+  check('listChatMedia: no warnings; counts of rows without a path and unreferenced files as expected',
     result.warnings.length === 0 && result.stats.noLocalPath === expected.noLocalPath && result.stats.mediaRows === expected.tables.ZWAMEDIAITEM, JSON.stringify(result.warnings));
   check('proposed output names equal expected.json', same(proposeOutputNames(result.items).map((name, i) => ({ backupPath: result.items[i].backupPath, name })), expected.names));
-  check('the encrypted listing equals the listing of the plain fixture', same(result.items, (await listWhatsAppMedia(rawGetter(plainFiles))).items));
+  check('the encrypted listing equals the listing of the plain fixture', same(result.items, (await listChatMedia(rawGetter(plainFiles))).items));
 
   // every media file decrypts to the original bytes
   let wrong = [];
@@ -651,7 +651,7 @@ await guard('damaged backups', async () => {
   const chatDamaged = encFiles.get(chat).slice();
   chatDamaged[2] ^= 0x01;
   b = await backupWith(withFile(chat, chatDamaged));
-  r = await outcome(() => listWhatsAppMedia(b.getSource));
+  r = await outcome(() => listChatMedia(b.getSource));
   check('ChatStorage.sqlite with damage in its first block: the reader reports a SqliteError', isKind(r, SqliteError) || (!!r.error && /SQLite|database/i.test(r.error.message)), r.error ? r.error.name + ': ' + r.error.message : 'listed');
 
   const xmlPlist = (body) => ascii('<?xml version="1.0"?><plist version="1.0"><dict>' + body + '</dict></plist>');
@@ -666,7 +666,7 @@ await guard('damaged backups', async () => {
   const plainRaw = rawGetter(plainFiles);
   const plainOpen = await openBackup(plainRaw, undefined);
   check('plain backup without Manifest.plist: encrypted is false and getSource is the raw getter', plainOpen.encrypted === false && plainOpen.getSource === plainRaw);
-  check('plain backup: listWhatsAppMedia through openBackup equals expected.json', same((await listWhatsAppMedia(plainOpen.getSource)).items, plainExpected.items));
+  check('plain backup: listChatMedia through openBackup equals expected.json', same((await listChatMedia(plainOpen.getSource)).items, plainExpected.items));
   const notEncrypted = new Map(plainFiles);
   notEncrypted.set('Manifest.plist', xmlPlist('<key>IsEncrypted</key><false/>'));
   const flagged = await openBackup(rawGetter(notEncrypted), undefined);

@@ -74,7 +74,7 @@ def main():
     try:
         shutil.copytree(ROOT / "helper", t / "helper"); shutil.copytree(SERVED, t / "site" / "helper")
         check("temporary copy: not stale before the edit", B.stale(t / "helper", t / "site" / "helper") == [])
-        with open(t / "helper" / "save-whatsapp-media.sh", "ab") as f: f.write(b"# edited\n")
+        with open(t / "helper" / "save-media.sh", "ab") as f: f.write(b"# edited\n")
         bad = B.stale(t / "helper", t / "site" / "helper")
         check("temporary copy: editing a source makes the stale test fail for the script, the zip and the checksums",
               len(bad) == 3 and all("stale" in b for b in bad), bad)

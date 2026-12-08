@@ -21,7 +21,7 @@ import cdp  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent.parent
 SITE = ROOT / "site"
 SHOTS = cdp.CACHE_DIR / "shots-s5b"
-SAVE, PHOTOS, ZIP = "save-whatsapp-media.sh", "add-to-photos.sh", "zimsaved-helper.zip"
+SAVE, PHOTOS, ZIP = "save-media.sh", "add-to-photos.sh", "zimsaved-helper.zip"
 failures = total = 0
 
 def check(name, ok, detail=""):
@@ -207,7 +207,7 @@ def part2(port):
         r = piped("--test", log1)
         c1 = tp.calls(log1)
         check("Route A, photos script --test: exit 0, the FAKE osascript was called once, with 5 items from the invented folder, into the test album",
-              r.returncode == 0 and len(c1) == 1 and len(c1[0]["files"]) == 5 and {str(Path(f).resolve()) for f in c1[0]["files"]} <= media and c1[0]["album"] == "WhatsApp Saved (test)", (r.returncode, r.stdout[-300:], r.stderr[:200]))
+              r.returncode == 0 and len(c1) == 1 and len(c1[0]["files"]) == 5 and {str(Path(f).resolve()) for f in c1[0]["files"]} <= media and c1[0]["album"] == "Zimsaved (test)", (r.returncode, r.stdout[-300:], r.stderr[:200]))
         r2 = E.run(saved, ["--test"], E.fresh_log())
         check("the same --test run from the file on disk makes the same fake call (same arguments, same AppleScript)",
               tp.calls(E.base / ("log%d" % E.n)) == c1 and r.stdout == r2.stdout)

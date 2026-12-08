@@ -137,7 +137,7 @@ def report(r):
     p(f"  IsEncrypted: {r['is_encrypted']}")
     p(f"  Total files in Manifest.db: {r['total_files']}")
     p(f"  Manifest.db size: {r['manifest_db_bytes']} bytes")
-    p(f"  Rows in the WhatsApp shared domain: {r['wa_rows']}")
+    p(f"  Rows in the chat-app shared domain: {r['wa_rows']}")
     p(f"  By top folder: {r['wa_folders']}")
     p(f"  By extension: {r['wa_exts']}")
     p(f"  ChatStorage.sqlite size: {r['chat_bytes']} bytes; -wal present: {r['chat_wal']}; -shm present: {r['chat_shm']}")

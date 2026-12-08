@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for helper/save-whatsapp-media.sh (Python 3 standard library only).
+"""Tests for helper/save-media.sh (Python 3 standard library only).
 
 Builds a synthetic iPhone backup from INVENTED chats in a temporary folder, runs the helper on it
 and compares the output tree with the expected one. No real backup data is used anywhere.
@@ -20,8 +20,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-HELPER = ROOT / "helper" / "save-whatsapp-media.sh"
-WRAPPER = ROOT / "helper" / "Save WhatsApp Media.command"
+HELPER = ROOT / "helper" / "save-media.sh"
+WRAPPER = ROOT / "helper" / "Save Media.command"
 ZSH = shutil.which("zsh")
 DOMAIN = "AppDomainGroup-group.net.whatsapp.WhatsApp.shared"
 TZNAME = "Etc/GMT-5"                      # UTC+5, no daylight saving: proves local time is used
@@ -65,7 +65,7 @@ CHATS = {  # Z_PK: (jid, partner name)
 MSGS = {1: (1, T1), 2: (1, T1), 3: (1, T2), 4: (1, None), 5: (1, T1), 6: (2, T3), 7: (2, T1),
         8: (3, T1), 9: (4, T1), 10: (5, T1), 11: (6, T1), 12: (7, T1), 13: (8, T1), 14: (9, T1),
         15: (10, T1), 16: (11, T1), 17: (None, T1), 18: (2, T1), 19: (1, T1), 20: (1, T1), 21: (12, T1)}
-# media item pk -> (message pk, local path as WhatsApp stores it, expected relative output or None)
+# media item pk -> (message pk, local path as the chat app stores it, expected relative output or None)
 G = "Garden Club"
 Z = "Zoë \U0001F33B Müller"
 MEDIA = {
@@ -129,7 +129,7 @@ def chat_db_bytes(tmp):
     out["_needs_wal"] = "ZWAMEDIAITEM" not in names and len(out["ChatStorage.sqlite-wal"]) > 0
     return out
 
-def build_backup(dest, tmp, encrypted=False, binary_plist=False, with_whatsapp=True):
+def build_backup(dest, tmp, encrypted=False, binary_plist=False, with_chat_app=True):
     """Returns (backup folder, expected tree {relative path: bytes})."""
     dest = Path(dest); dest.mkdir(parents=True)
     rows, expected = [], {}                                   # (fileID, domain, relativePath, flags)
@@ -139,7 +139,7 @@ def build_backup(dest, tmp, encrypted=False, binary_plist=False, with_whatsapp=T
         if on_disk and flags == 1:
             (dest / fid[:2]).mkdir(exist_ok=True); (dest / fid[:2] / fid).write_bytes(data)
         return fid
-    if with_whatsapp:
+    if with_chat_app:
         cdb = chat_db_bytes(tmp)
         put(DOMAIN, "ChatStorage.sqlite", cdb["ChatStorage.sqlite"])
         put(DOMAIN, "ChatStorage.sqlite-wal", cdb["ChatStorage.sqlite-wal"])
@@ -298,10 +298,10 @@ def run_all(sandbox, has_plutil):
               and not out6.exists(), r.stdout + r.stderr)
     check("encrypted: no temporary folder left behind", leftovers(tmpd) == [])
 
-    # 7. no WhatsApp in the backup
-    nowa, _ = build_backup(sandbox / "nowa" / "DEVICE-N", sandbox, with_whatsapp=False)
+    # 7. no chat-app data in the backup
+    nowa, _ = build_backup(sandbox / "nowa" / "DEVICE-N", sandbox, with_chat_app=False)
     r = run(["--backup", str(nowa), "--out", str(sandbox / "out7"), "--no-open"], home, tmpd)
-    check("backup without WhatsApp: plain message, exit 1", r.returncode == 1 and "no WhatsApp data" in r.stderr, r.stderr)
+    check("backup without chat-app data: plain message, exit 1", r.returncode == 1 and "no chat-app data" in r.stderr, r.stderr)
 
     # 8. free space check
     out8 = sandbox / "out8"
@@ -324,13 +324,35 @@ def run_all(sandbox, has_plutil):
 
     # 10. default backup (newest) and default output folder, under a fake home
     fh = sandbox / "fakehome"; root = fh / "Library" / "Application Support" / "MobileSync" / "Backup"
-    old, _ = build_backup(root / "OLD", sandbox, with_whatsapp=False)
+    old, _ = build_backup(root / "OLD", sandbox, with_chat_app=False)
     shutil.copytree(backup, root / "NEW")
     now = time.time(); os.utime(root / "OLD", (now - 5000, now - 5000)); os.utime(root / "NEW", (now, now))
     r = run(["--no-open"], fh, tmpd)
-    dflt = fh / "Pictures" / "WhatsApp Saved"
-    check("defaults: newest backup read, copied to ~/Pictures/WhatsApp Saved", r.returncode == 0 and tree(dflt) == expected,
-          r.stdout + r.stderr)
+    dflt = fh / "Pictures" / "Zimsaved"
+    check("defaults: newest backup read, copied to ~/Pictures/Zimsaved", r.returncode == 0 and tree(dflt) == expected
+          and not (fh / "Pictures" / "WhatsApp Saved").exists() and "earlier run" not in r.stdout, r.stdout + r.stderr)
+
+    # 10b. a folder from an older version (ZS-NAME): kept in use, nothing moved, earlier copies skipped
+    fh2 = sandbox / "fakehome2"; root2 = fh2 / "Library" / "Application Support" / "MobileSync" / "Backup"
+    shutil.copytree(backup, root2 / "NEW")
+    oldf = fh2 / "Pictures" / "WhatsApp Saved"; oldf.mkdir(parents=True)
+    r = run(["--no-open"], fh2, tmpd)
+    check("older folder only: it is used (not the new name), same files as a fresh run, and the user is told",
+          r.returncode == 0 and tree(oldf) == expected and not (fh2 / "Pictures" / "Zimsaved").exists()
+          and "already have from an earlier run" in r.stdout, r.stdout + r.stderr)
+    r = run(["--no-open"], fh2, tmpd)
+    check("older folder, second run: every file skipped as already saved, nothing copied twice",
+          r.returncode == 0 and "Copied: 0 " in r.stdout and f"Skipped (already saved): {len(expected)}" in r.stdout
+          and tree(oldf) == expected, r.stdout + r.stderr)
+    fh3 = sandbox / "fakehome3"; root3 = fh3 / "Library" / "Application Support" / "MobileSync" / "Backup"
+    shutil.copytree(backup, root3 / "NEW")
+    (fh3 / "Pictures" / "WhatsApp Saved").mkdir(parents=True); (fh3 / "Pictures" / "WhatsApp Saved" / "keep.txt").write_text("mine")
+    (fh3 / "Pictures" / "Zimsaved").mkdir()
+    r = run(["--no-open"], fh3, tmpd)
+    check("both folders exist: the new one is used, the older one is untouched, and the user is told",
+          r.returncode == 0 and tree(fh3 / "Pictures" / "Zimsaved") == expected
+          and [p.name for p in (fh3 / "Pictures" / "WhatsApp Saved").iterdir()] == ["keep.txt"]
+          and "left as it is" in r.stdout, r.stdout + r.stderr)
 
     # 11. Ctrl-C: the private folder is removed
     ctmp = sandbox / "ctmp"; ctmp.mkdir()
@@ -383,7 +405,7 @@ def run_all(sandbox, has_plutil):
     # 12. the wrapper passes arguments to the script from its own folder
     r = subprocess.run([ZSH, str(WRAPPER), "--help"], capture_output=True, text=True, timeout=60,
                        env=env_for(home, tmpd), stdin=subprocess.DEVNULL)
-    check("wrapper: runs the script next to it (--help)", r.returncode == 0 and "Usage: save-whatsapp-media.sh" in r.stdout,
+    check("wrapper: runs the script next to it (--help)", r.returncode == 0 and "Usage: save-media.sh" in r.stdout,
           r.stdout + r.stderr)
 
     # 13. option errors

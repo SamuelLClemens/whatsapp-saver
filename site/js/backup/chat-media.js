@@ -1,4 +1,4 @@
-// Lists the media WhatsApp saved on an iPhone, from a backup. Pure module: no DOM, no storage,
+// Lists the chat-app media saved on an iPhone, from a backup. Pure module: no DOM, no storage,
 // no network. Input is a getSource(backupPath) function (see manifest.js). Output is a plain list.
 //
 // Assumptions about the format (docs/PLAN.md facts F1 and F2, listed in docs/slices/S3.md for the
@@ -9,6 +9,7 @@
 import { openSqlite, WalError } from './sqlite-read.js';
 import { readManifest } from './manifest.js';
 
+// The backup domain of the chat app. This identifier must match the backup exactly, so it keeps the app's real name.
 export const WA_DOMAIN = 'AppDomainGroup-group.net.whatsapp.WhatsApp.shared';
 export const UNSORTED = 'Unsorted';
 const APPLE_EPOCH_OFFSET = 978307200; // seconds from 1970-01-01 to 2001-01-01
@@ -49,7 +50,7 @@ function compareItems(a, b) {
 }
 
 /**
- * Find every media file of WhatsApp in the backup.
+ * Find every chat-app media file in the backup.
  * Returns { items, missing, warnings, stats }.
  *  items:   { backupPath, relativePath, chatName, chatId, date, kind, size }
  *           date is a JS timestamp in ms (null for files no message references, which go to "Unsorted").
@@ -61,13 +62,13 @@ function compareItems(a, b) {
  *           damaged) or "absent" (WAL mode, but no -wal listed); stats.walFrames and stats.walPages
  *           count what the WAL added (counts only).
  */
-export async function listWhatsAppMedia(getSource) {
+export async function listChatMedia(getSource) {
   const manifest = await readManifest(getSource, WA_DOMAIN);
   const byPath = new Map();
   for (const e of manifest.entries) if (e.flags === 1) byPath.set(e.relativePath, e);
 
   const chatEntry = byPath.get('ChatStorage.sqlite');
-  if (!chatEntry) throw new Error('ChatStorage.sqlite is not in the WhatsApp part of this backup');
+  if (!chatEntry) throw new Error('ChatStorage.sqlite is not in the chat-app part of this backup');
   const chatSource = await getSource(chatEntry.backupPath);
   if (!chatSource) throw new Error('ChatStorage.sqlite is listed in the backup but its file is missing');
 

@@ -1,18 +1,19 @@
 // Home screen: says in plain words what the tool will do and that nothing leaves the device.
-import { el, list as listOf, linkButton, OTHERS_NOTE } from "../lib/dom.js";
+import { el, list as listOf, linkButton, OTHERS_NOTE, LOCAL_NOTE } from "../lib/dom.js";
 
 const list = (items) => listOf("ul", items);
 
 export function render(root) {
   root.append(
-    el("h1", "Save your WhatsApp photos, videos and files to your computer"),
-    el("p", "This tool will copy the media that WhatsApp has already saved on your iPhone onto your own computer, sorted by chat and date. It reads a backup of your iPhone that you make yourself with Finder."),
+    el("h1", "Save the photos, videos and files from your chat app to your computer"),
+    el("p", "This tool will copy the media that your chat app has already saved on your iPhone onto your own computer, sorted by chat and date. It reads a backup of your iPhone that you make yourself with Finder."),
   );
   const privacy = el("section", null, "card");
   privacy.append(
     el("h2", "Nothing leaves your device"),
     el("p", "There is no server behind this page. Your backup is read on your own computer and is never uploaded, shared or counted. The tool only reads the backup. It never changes it and never touches your phone."),
     el("p", OTHERS_NOTE),
+    el("p", LOCAL_NOTE),
   );
   const limits = el("section", null, "card");
   limits.append(
