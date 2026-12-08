@@ -325,6 +325,23 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
     its own supported way; what a delete would do to the chat history that points at the media; whether a
     deleted item is recoverable on the phone; what Apple or the chat app's terms say about it (a legal question:
     Omer Hanegbi or Omri Siri, not answered here).
+  - RESEARCHED 2026-12-08 (slice ZS-DELETE): `docs/research-delete-after-copy.md`. Result: the supported way is the
+    person using the app's own storage screen; a computer cannot reach the app's files on an iPhone (ESTIMATED);
+    editing and restoring a backup is high risk and is not planned. Slices ZS-DEL1 to ZS-DEL6 below.
   - Safety condition, binding on any future design: never delete before the copy is verified (every file
     re-read from the computer and compared with the source), and only after the user's explicit yes, typed for
     that action. Changing the privacy promise ("never touches your phone") needs an owner decision first.
+
+## Delete-after-copy slices (from `docs/research-delete-after-copy.md`, 2026-12-08, safest first)
+Backlog B8 and B9. Each is one session. None changes the phone except ZS-DEL4 to ZS-DEL6, which need an owner yes first.
+- ZS-DEL1 Verified-copy report. Per file name, size and SHA-256 written into the output folder, plus a "verify" re-read
+  of disk against the source, on the web page and in the helper. Done when both routes give the same list on the fixture
+  and a damaged copy is caught. No phone contact.
+- ZS-DEL2 "Free up the phone" page, shown only after ZS-DEL1 passes: the app's own storage steps (iPhone and Android), the
+  Photos copies, and what a delete cannot undo. The person does it; the tool changes nothing. Needs the owner's OK on the
+  texts, a re-read of the SEEN claims at the official pages, and counsel on the wording.
+- ZS-DEL3 Android guide and cable-copy count check (backlog B3). Needs a test phone and an invented chat.
+- ZS-DEL4 Measure on a test phone with an invented chat: chat after "Clear media", the Photos copy, recoverability.
+  Needs the owner's yes. Turns F-D10 and F-D11 into measured facts.
+- ZS-DEL5 Android delete by cable. Not planned; only after ZS-DEL4 and an owner decision.
+- ZS-DEL6 Backup edit and restore. Parked, not recommended: high risk, changes the "only reads" promise. Owner and counsel first.
