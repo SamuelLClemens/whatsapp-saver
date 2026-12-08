@@ -246,7 +246,7 @@ export function createZipWriter(options = {}) {
     entries = [];
     size = 0;
     central = 0;
-    await download(blob, 'WhatsApp media part ' + partNo + '.zip');
+    await download(blob, 'Zimsaved media part ' + partNo + '.zip');
   }
 
   return {

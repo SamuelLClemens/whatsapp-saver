@@ -1,8 +1,8 @@
 // Mac helper screen: two free routes (a line pasted into Terminal, or a zipped .command file), honest about
 // every prompt macOS shows. Addresses are built from the page's own address, so the page names no other host.
-import { el, list, linkButton, button, fmtBytes, OTHERS_NOTE } from '../lib/dom.js';
+import { el, list, linkButton, button, fmtBytes, OTHERS_NOTE, LOCAL_NOTE } from '../lib/dom.js';
 
-const SAVE = 'save-whatsapp-media.sh';
+const SAVE = 'save-media.sh';
 const PHOTOS = 'add-to-photos.sh';
 const ZIP = 'zimsaved-helper.zip';
 
@@ -78,7 +78,7 @@ function loadSums() {
 export function render(root) {
   root.append(
     el('h1', 'Use the Mac helper instead'),
-    el('p', 'The helper does the same job as the browser tool, in Terminal on a Mac. It costs nothing, and there is nothing to install or sign up for. It copies your WhatsApp photos, videos and files out of the Finder backup into folders by chat and month.'),
+    el('p', 'The helper does the same job as the browser tool, in Terminal on a Mac. It costs nothing, and there is nothing to install or sign up for. It copies the photos, videos and files of your chat app out of the Finder backup into folders by chat and month.'),
   );
 
   const when = el('section', null, 'card');
@@ -104,7 +104,7 @@ export function render(root) {
   root.append(list('ol', [
     'Open Terminal (in Applications, in the Utilities folder).',
     'Copy the line below, paste it into Terminal and press Return.',
-    'Wait for the counts. The helper then opens the folder "WhatsApp Saved" in your Pictures folder.',
+    'Wait for the counts. The helper then opens the folder "Zimsaved" in your Pictures folder.',
   ]));
   root.append(commandBox('cmd-save', 'curl -fsSL ' + url(SAVE) + ' | zsh', 'Command for step 1'));
   root.append(el('p', 'macOS shows no "unidentified developer" message on this route, because curl in Terminal does not mark the script as downloaded.'));
@@ -113,7 +113,7 @@ export function render(root) {
   const b = el('div');
   b.append(list('ol', [
     'Download the ZIP file below and double-click it to unpack it.',
-    'Open the folder "Zimsaved Helper" and double-click "Save WhatsApp Media.command".',
+    'Open the folder "Zimsaved Helper" and double-click "Save Media.command".',
     'macOS blocks it the first time, because the file is not signed. On macOS 15, open System Settings, Privacy and Security, and press "Open Anyway". On macOS 14 and earlier, Control-click the file and choose Open.',
   ]));
   const dl = el('a', 'Download the helper (ZIP)', 'btn');
@@ -125,7 +125,7 @@ export function render(root) {
   root.append(el('p', 'We measured on macOS 13.7.8: the unpacked file keeps its executable bit, carries the download flag, and macOS refuses it ("no usable signature") until you allow it once. The wording of the message on macOS 14 and 15 is not yet checked by us.', 'hint'));
 
   root.append(el('h2', 'Step 2 (optional). Send the photos and videos to the Photos app'));
-  root.append(el('p', 'This puts the photos and videos into the Photos app on the Mac. If iCloud Photos is on, iCloud carries them to your iPhone. Do the test run first: it adds at most five items to one album named "WhatsApp Saved (test)". Look at it in Photos, then run the full version.'));
+  root.append(el('p', 'This puts the photos and videos into the Photos app on the Mac. If iCloud Photos is on, iCloud carries them to your iPhone. Do the test run first: it adds at most five items to one album named "Zimsaved (test)". Look at it in Photos, then run the full version.'));
   root.append(el('h3', 'Test run'));
   root.append(commandBox('cmd-photos-test', 'curl -fsSL ' + url(PHOTOS) + ' | zsh -s -- --test', 'Command for the test run'));
   root.append(el('h3', 'Full run'));
@@ -134,7 +134,7 @@ export function render(root) {
   const warn = el('div', null, 'note');
   warn.append(
     el('p', 'Storage: the items are copied into your Photos library. With iCloud Photos on, they count against your iCloud storage (5 GB on the free tier), and syncing stops when it is full.'),
-    el('p', 'Duplicates: WhatsApp often saved the same pictures to the camera roll already. Photos may ask what to do with each duplicate. Tick "Apply to all" in that window.'),
+    el('p', 'Duplicates: the chat app often saved the same pictures to the camera roll already. Photos may ask what to do with each duplicate. Tick "Apply to all" in that window.'),
   );
   root.append(warn);
   root.append(el('p', 'This step has not yet been tried on a real Photos library. Try the test run first and look at the result before you trust it.', 'msg'));
@@ -152,7 +152,7 @@ export function render(root) {
     hashRow(ZIP, 'the ZIP', sums, false),
   );
   check.append(hl);
-  check.append(el('p', 'For the step 2 script, use the same line with add-to-photos.sh in place of save-whatsapp-media.sh. For the ZIP, run shasum -a 256 on the downloaded file.', 'hint'));
+  check.append(el('p', 'For the step 2 script, use the same line with add-to-photos.sh in place of save-media.sh. For the ZIP, run shasum -a 256 on the downloaded file.', 'hint'));
   check.append(el('p', 'What the fingerprint shows: the file you received is the file this page describes. It is not a signature, and it does not prove who wrote the page.', 'hint'));
   root.append(check);
 
@@ -167,6 +167,7 @@ export function render(root) {
       'It cannot open a backup that has a password, and it cannot save media that is not in the backup.',
       'Step 2 sends only photos and videos (jpg, jpeg, png, heic, gif, mp4 and mov). Voice notes and documents stay where they are.',
       OTHERS_NOTE,
+      LOCAL_NOTE,
     ]),
   );
   root.append(does);

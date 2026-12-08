@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Add To Photos (working name). Imports the photos and videos that save-whatsapp-media.sh wrote into
+# Add To Photos (working name). Imports the photos and videos that save-media.sh wrote into
 # the Photos app on this Mac, so that iCloud Photos (if the person has it on) carries them to the iPhone.
 #
 # Saved folder layout (written by the first helper): <saved folder>/<chat>/<YYYY-MM>/<YYYY-MM-DD HH.MM.SS>.<ext>
@@ -28,7 +28,7 @@ main() {
   setopt local_options local_traps extended_glob typeset_silent
 
   local OUT='' TEST=0 DUP=0 BATCH=100
-  local FOLDER_NAME='WhatsApp Saved' TEST_ALBUM='WhatsApp Saved (test)'
+  local FOLDER_NAME='Zimsaved' TEST_ALBUM='Zimsaved (test)'
   local LEDGER_NAME='.wa-saver-ledger.txt'
   umask 077                                     # anything written (the ledger) is owner-only
   typeset -g TMP='' LEDTMP=''                  # global: the exit trap runs after local variables are gone
@@ -131,11 +131,11 @@ ASEOF
   say()  { print -r -- "$*"; }
   fail() { print -r -u2 -- "$2"; exit $1; }
   usage() {
-    say 'Add To Photos: imports the photos and videos saved by Save WhatsApp Media into the Photos app.'
+    say 'Add To Photos: imports the photos and videos saved by Save Media into the Photos app.'
     say ''
     say 'Usage: add-to-photos.sh [options]'
-    say '  --folder DIR        the saved folder (default: ~/Pictures/WhatsApp Saved)'
-    say '  --test              import at most 5 items into one album named "WhatsApp Saved (test)"'
+    say '  --folder DIR        the saved folder (default: ~/Pictures/Zimsaved)'
+    say '  --test              import at most 5 items into one album named "Zimsaved (test)"'
     say '  --allow-duplicates  do not let Photos check for duplicates (default: Photos checks)'
     say '  --batch-size N      files per call to Photos, 1 to 500 (default 100)'
     say '  --help              show this text'
@@ -181,11 +181,19 @@ ASEOF
   done
   [[ $BATCH == <-> ]] && (( BATCH >= 1 && BATCH <= 500 )) || fail 2 'The batch size must be a number from 1 to 500.'
   [[ $OUT == '~/'* ]] && OUT=$HOME/${OUT#\~/}
-  [[ -n $OUT ]] || OUT=$HOME/Pictures/WhatsApp\ Saved
+  # Default folder, same rule as save-media.sh: an existing ~/Pictures/WhatsApp Saved from earlier runs is kept in use
+  # when ~/Pictures/Zimsaved does not exist. Its Photos folder keeps the old name too, so earlier albums stay together.
+  if [[ -z $OUT ]]; then
+    OUT=$HOME/Pictures/Zimsaved
+    if [[ -d $HOME/Pictures/WhatsApp\ Saved && ! -L $HOME/Pictures/WhatsApp\ Saved && ! -e $OUT && ! -L $OUT ]]; then
+      OUT=$HOME/Pictures/WhatsApp\ Saved
+    fi
+  fi
   OUT=${OUT:A}
+  [[ ${OUT:t} == 'WhatsApp Saved' ]] && FOLDER_NAME='WhatsApp Saved'     # a folder from an earlier version: its Photos folder keeps that name
 
   # ---- checks before any work ---------------------------------------------------------------
-  [[ -d $OUT ]] || fail 1 'The saved folder was not found. Run Save WhatsApp Media first, or choose the folder with --folder.'
+  [[ -d $OUT ]] || fail 1 'The saved folder was not found. Run Save Media first, or choose the folder with --folder.'
   ls -- "$OUT" >/dev/null 2>&1 </dev/null || fail 1 'The saved folder cannot be read.'
   local OSA=${WA_SAVER_OSASCRIPT:-/usr/bin/osascript}
   [[ -x $OSA ]] || fail 5 'This Mac has no osascript, which this script needs to talk to Photos.'
@@ -263,9 +271,9 @@ ASEOF
   human $sendbytes
   say "Photos and videos to import: $N ($REPLY)"
   if (( TEST )); then
-    say 'Test run: at most 5 items go into one album named "WhatsApp Saved (test)".'
+    say 'Test run: at most 5 items go into one album named "Zimsaved (test)".'
   else
-    say "Albums: $albums, inside one Photos folder named \"WhatsApp Saved\"."
+    say "Albums: $albums, inside one Photos folder named \"$FOLDER_NAME\"."
   fi
   say "Already imported earlier (skipped): $already"
   say "Not a photo or video (left alone): $other"
@@ -273,7 +281,7 @@ ASEOF
   say ''
   say 'Storage: the items are copied into the Photos library. With iCloud Photos on, they count against'
   say 'your iCloud storage (5 GB on the free tier), and syncing stops when it is full.'
-  say 'Duplicates: WhatsApp often saved the same pictures to the camera roll already. Photos may ask'
+  say 'Duplicates: the chat app often saved the same pictures to the camera roll already. Photos may ask'
   say 'what to do with each duplicate. Tick "Apply to all" in that window.'
   say ''
   local ans='' gotans=0
@@ -345,7 +353,7 @@ ASEOF
   say 'Done.'
   say "Sent to Photos: $done_n in $batches batches"
   say "Photos returned: $reported items (the rest were duplicates it left out)"
-  (( TEST )) && say 'Check that the album "WhatsApp Saved (test)" arrives on the iPhone before a full import.'
+  (( TEST )) && say 'Check that the album "Zimsaved (test)" arrives on the iPhone before a full import.'
   return 0
 }
 

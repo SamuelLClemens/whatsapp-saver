@@ -3,9 +3,9 @@
 //
 //   const backup = await openBackup(getRawSource, password, { onProgress });
 //   backup.encrypted            // true when Manifest.plist says IsEncrypted
-//   backup.getSource(path)      // exactly the contract of manifest.js and whatsapp.js:
+//   backup.getSource(path)      // exactly the contract of manifest.js and chat-media.js:
 //                               // a byte source { size, read(offset, length) } or null
-//   listWhatsAppMedia(backup.getSource)   // works unchanged
+//   listChatMedia(backup.getSource)   // works unchanged
 //
 // getRawSource(path) returns a byte source for a path relative to the backup folder (for example
 // "Manifest.plist", "Manifest.db", "ab/abcdef...") or null. For an unencrypted backup getSource
@@ -29,7 +29,7 @@
 import { parsePlist, resolveKeyedArchive, PlistError } from './bplist.js';
 import { unlockKeybag, splitClassKey, getSubtle, BackupCryptoError, DecryptError } from './keybag.js';
 import { readManifest } from './manifest.js';
-import { WA_DOMAIN } from './whatsapp.js';
+import { WA_DOMAIN } from './chat-media.js';
 
 export { BackupCryptoError, DecryptError, KeybagError, WrongPasswordError } from './keybag.js';
 
@@ -280,7 +280,7 @@ function emit(onProgress, event) {
  *  password: needed only for an encrypted backup; typed each time, never kept.
  *  options.onProgress(event): stages 'keybag', 'stretching' { rounds, estimatedMs }, 'stretched'
  *    { ms }, 'unwrapping' { done, total }, 'unlocked', 'manifest', 'ready' { files }.
- *  options.domains: which domains of Manifest.db to make readable (default: WhatsApp's). null
+ *  options.domains: which domains of Manifest.db to make readable (default: the chat app's). null
  *    means all of them, which holds one small record per file of the whole phone in memory.
  *  options.subtle: a SubtleCrypto to use instead of crypto.subtle.
  * Errors: WrongPasswordError (type it again), KeybagError, DecryptError, BackupFormatError; all are

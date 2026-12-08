@@ -1,5 +1,5 @@
 // Done screen: what was saved, skipped and failed, where the files are, what to do next.
-import { el, list, linkButton, plural, fmtBytes, OTHERS_NOTE } from '../lib/dom.js';
+import { el, list, linkButton, plural, fmtBytes, OTHERS_NOTE, LOCAL_NOTE } from '../lib/dom.js';
 import { session, clearBackup } from '../lib/session.js';
 
 const WHY = {
@@ -20,7 +20,7 @@ export function render(root) {
   root.append(el('h1', stopped ? 'Stopped' : (r.failed && r.saved + r.skipped === 0 ? 'Nothing could be saved' : 'Finished')));
   root.append(el('p', stopped
     ? 'The run was stopped. What was already saved stays saved.'
-    : 'Your WhatsApp media is saved.'));
+    : 'Your chat media is saved.'));
 
   const card = el('section', null, 'card');
   card.append(el('h2', 'The numbers'));
@@ -49,7 +49,7 @@ export function render(root) {
     where.append(el('p', 'In the folder you chose' + (r.folderName ? ', "' + r.folderName + '"' : '') + '. Inside it there is one folder per chat, and in each chat one folder per month.'));
   } else {
     where.append(el('p', r.parts
-      ? 'Your browser saved ' + plural(r.parts, 'ZIP file', 'ZIP files') + ', named "WhatsApp media part 1.zip" and so on, in its Downloads folder. Open each one to unpack it. Each ZIP holds the chat folders.'
+      ? 'Your browser saved ' + plural(r.parts, 'ZIP file', 'ZIP files') + ', named "Zimsaved media part 1.zip" and so on, in its Downloads folder. Open each one to unpack it. Each ZIP holds the chat folders.'
       : 'No ZIP file was made.'));
   }
   root.append(where);
@@ -61,6 +61,7 @@ export function render(root) {
   steps.push('If you made a copy of the backup on the Desktop, move it to the Bin when you are done. It holds a copy of everything on your phone.');
   steps.push('Your iPhone and your backup were not changed.');
   steps.push(OTHERS_NOTE);
+  steps.push(LOCAL_NOTE);
   next.append(list('ul', steps));
   root.append(next);
 

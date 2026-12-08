@@ -1,6 +1,6 @@
 #!/bin/zsh
-# Save WhatsApp Media (working name). Copies the photos, videos, voice notes and documents that
-# WhatsApp saved on an iPhone out of a local Finder backup, into folders named by chat and month.
+# Save Media (working name). Copies the photos, videos, voice notes and documents that the chat app
+# saved on an iPhone out of a local Finder backup, into folders named by chat and month.
 #
 # Rules this script keeps:
 #  - It only reads the backup. Manifest.db is opened read-only and immutable, so SQLite creates no
@@ -18,6 +18,7 @@ main() {
   emulate -L zsh
   setopt local_options local_traps extended_glob typeset_silent
 
+  # The backup domain of the chat app. It must match the backup exactly, so it keeps the app's real name.
   local WA_DOMAIN='AppDomainGroup-group.net.whatsapp.WhatsApp.shared'
   local BACKUP='' OUT='' DRY=0 OPEN=1
   umask 077                                     # new folders 700, new files 600
@@ -28,11 +29,11 @@ main() {
   say()  { print -r -- "$*"; }
   fail() { print -r -u2 -- "$2"; exit $1; }
   usage() {
-    say 'Save WhatsApp Media: copies the media WhatsApp saved on an iPhone out of a Finder backup.'
+    say 'Save Media: copies the media your chat app saved on an iPhone out of a Finder backup.'
     say ''
-    say 'Usage: save-whatsapp-media.sh [options]'
+    say 'Usage: save-media.sh [options]'
     say '  --backup DIR   the backup folder to read (default: the newest one Finder made)'
-    say '  --out DIR      where to put the copies (default: ~/Pictures/WhatsApp Saved)'
+    say '  --out DIR      where to put the copies (default: ~/Pictures/Zimsaved)'
     say '  --dry-run      count what would be copied, write nothing'
     say '  --no-open      do not open the output folder when finished'
     say '  --help         show this text'
@@ -90,7 +91,21 @@ main() {
   done
   [[ $BACKUP == '~/'* ]] && BACKUP=$HOME/${BACKUP#\~/}
   [[ $OUT == '~/'* ]] && OUT=$HOME/${OUT#\~/}
-  [[ -n $OUT ]] || OUT=$HOME/Pictures/WhatsApp\ Saved
+  # Default folder. Earlier versions used ~/Pictures/WhatsApp Saved: when that folder exists and the new one
+  # does not, it is kept in use (nothing is moved or renamed), so earlier copies are found and skipped.
+  local OLDNOTE=''
+  if [[ -z $OUT ]]; then
+    OUT=$HOME/Pictures/Zimsaved
+    local OLDDIR=$HOME/Pictures/WhatsApp\ Saved
+    if [[ -d $OLDDIR && ! -L $OLDDIR ]]; then
+      if [[ ! -e $OUT && ! -L $OUT ]]; then
+        OUT=$OLDDIR
+        OLDNOTE='Using the folder you already have from an earlier run. It keeps its old name; nothing was moved or renamed.'
+      else
+        OLDNOTE='A folder named "WhatsApp Saved" from an earlier run is also in Pictures. It was left as it is.'
+      fi
+    fi
+  fi
   OUT=${OUT:A}
 
   # ---- find and check the backup ------------------------------------------------------------
@@ -152,7 +167,7 @@ main() {
     F=("${(@ps:\x1f:)rec}")
     [[ $F[1] == [0-9a-f](#c40) ]] && dbid[$F[2]]=$F[1]
   done
-  [[ -n ${dbid[ChatStorage.sqlite]:-} ]] || fail 1 'This backup holds no WhatsApp data. WhatsApp must have been installed on the iPhone when the backup was made.'
+  [[ -n ${dbid[ChatStorage.sqlite]:-} ]] || fail 1 'This backup holds no chat-app data. The chat app must have been installed on the iPhone when the backup was made.'
 
   local SRCP=''
   find_src() {                                 # fileID -> SRCP; the backup keeps files in a folder named by the first two characters
@@ -164,7 +179,7 @@ main() {
     [[ -n ${dbid[$rp]:-} ]] || continue
     find_src ${dbid[$rp]}
     if ! cp -- "$SRCP" "$TMP/$rp" 2>/dev/null </dev/null; then
-      [[ $rp == ChatStorage.sqlite ]] && fail 1 'The WhatsApp database could not be copied out of the backup.'
+      [[ $rp == ChatStorage.sqlite ]] && fail 1 'The chat database could not be copied out of the backup.'
     fi
   done
   [[ -n ${WA_SAVER_TEST_SLEEP:-} ]] && sleep $WA_SAVER_TEST_SLEEP   # test hook: lets a test interrupt here
@@ -250,7 +265,7 @@ CREATE TABLE meta AS SELECT
 "
   # The manifest path inside the SQL above is the only value placed in it; its quotes are doubled.
   ( cd "$TMP" && sq work.db "$PLAN" ) >"$TMP/plan.log" 2>&1 \
-    || fail 1 'The WhatsApp database in this backup is not in the layout this version expects, so nothing was copied.'
+    || fail 1 'The chat database in this backup is not in the layout this version expects, so nothing was copied.'
   sq -separator $US -newline $RS "$TMP/work.db" "SELECT fid, rel, ext, tch, '~' FROM fin ORDER BY ord, fid;" >"$TMP/plan.txt" 2>/dev/null \
     || fail 1 'The copy plan could not be read.'
   local chats unmatched
@@ -385,6 +400,7 @@ CREATE TABLE meta AS SELECT
   say "Missing from the backup: $missing"
   (( failed )) && say "Could not copy: $failed"
   if (( ! DRY )); then
+    [[ -n $OLDNOTE ]] && say "$OLDNOTE"
     say "Saved in: $OUT"
     (( OPEN )) && open -- "$OUT" 2>/dev/null </dev/null
   fi
