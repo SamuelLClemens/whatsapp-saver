@@ -3,7 +3,7 @@
 // (`node scripts/test_reader.js`). Prints one line per check; throws (non-zero exit) on failure.
 // Reads only fixture-out/ (invented chats). Never point it at a real backup.
 
-import { openSqlite, memorySource, SqliteError } from '../site/js/backup/sqlite-read.js';
+import { openSqlite, memorySource, SqliteError, WalError } from '../site/js/backup/sqlite-read.js';
 import { listWhatsAppMedia, proposeOutputNames, safeName, kindOf } from '../site/js/backup/whatsapp.js';
 import { readManifest } from '../site/js/backup/manifest.js';
 
@@ -95,14 +95,18 @@ const getSource = async (path) => backupSource(path);
   check('manifest: interior pages visited', db.stats.interiorPages > 0, JSON.stringify(db.stats));
   check('manifest: table list', same(await db.tables(), ['Files']), JSON.stringify(await db.tables()));
 }
+const waEntries = (await readManifest(getSource, 'AppDomainGroup-group.net.whatsapp.WhatsApp.shared')).entries;
+const chatEntry = waEntries.find((e) => e.relativePath === 'ChatStorage.sqlite');
+const walEntry = waEntries.find((e) => e.relativePath === 'ChatStorage.sqlite-wal');
 {
-  const chat = (await readManifest(getSource, 'AppDomainGroup-group.net.whatsapp.WhatsApp.shared')).entries.find(
-    (e) => e.relativePath === 'ChatStorage.sqlite'
-  );
+  const chat = chatEntry;
   check('manifest: finds ChatStorage.sqlite in the right domain', !!chat);
   check('manifest: backup path is <xx>/<fileID>', chat.backupPath === chat.fileID.slice(0, 2) + '/' + chat.fileID);
-  const db = await openSqlite(backupSource(chat.backupPath));
+  check('manifest: finds ChatStorage.sqlite-wal next to it', !!walEntry);
+  const db = await openSqlite(backupSource(chat.backupPath), { wal: backupSource(walEntry.backupPath) });
   check('chatstorage: page size', db.pageSize === expected.chatStoragePageSize, String(db.pageSize));
+  check('chatstorage: is in WAL mode and its -wal was replayed', db.walMode === true && db.walStats.committedFrames > 0 &&
+    db.walStats.ignoredFrames === 0, JSON.stringify(db.walStats));
   for (const t of Object.keys(expected.tables)) {
     let n = 0;
     for await (const r of db.rows(t)) n++;
@@ -131,6 +135,94 @@ const getSource = async (path) => backupSource(path);
     for await (const r of db.rows('ZWAMESSAGE', { columns: ['NOPE'] })) break;
   }, 'not found'));
   check('chatstorage: a missing table is an error', await throwsError(() => db.table('NOPE'), 'not found'));
+  check('chatstorage: some pages were read from the -wal', db.stats.walPagesRead > 0, JSON.stringify(db.stats));
+}
+
+// ---- write-ahead log (docs/wal.md): the newest rows exist only in the -wal ----
+async function rowsOf(db, table, columns) {
+  const list = [];
+  for await (const r of db.rows(table, columns ? { columns } : undefined)) list.push(r);
+  return list;
+}
+const W = expected.chatStorageWal;
+{
+  const chatBytes = readBytes('fixture-out/backup/' + chatEntry.backupPath);
+  const walBytes = readBytes('fixture-out/backup/' + walEntry.backupPath);
+  check('wal fixture: the -wal is not empty', walBytes.length === W.walBytes && W.walBytes > 32, String(walBytes.length));
+  // without the -wal: the finding of the audit, now a test
+  const alone = await openSqlite(memorySource(chatBytes));
+  const aloneMedia = await rowsOf(alone, 'ZWAMEDIAITEM');
+  const aloneChats = await rowsOf(alone, 'ZWACHATSESSION');
+  check('wal: the database file alone misses the newest media rows', aloneMedia.length === W.mediaRowsWithoutWal &&
+    W.mediaRowsWithoutWal < expected.tables.ZWAMEDIAITEM, aloneMedia.length + ' vs ' + W.mediaRowsWithoutWal);
+  check('wal: the database file alone misses the newest chat', !aloneChats.some((c) => c.Z_PK === W.walChat));
+  check('wal: the database file alone has the old chat name',
+    aloneChats.find((c) => c.Z_PK === W.renamedChat).ZPARTNERNAME === W.oldName);
+  // with the -wal: everything, and the newest version of a changed row
+  const db = await openSqlite(memorySource(chatBytes), { wal: memorySource(walBytes) });
+  const chats = await rowsOf(db, 'ZWACHATSESSION');
+  check('wal: replay finds the chat that exists only in the -wal', chats.some((c) => c.Z_PK === W.walChat));
+  check('wal: replay gives the newest version of a changed row',
+    chats.find((c) => c.Z_PK === W.renamedChat).ZPARTNERNAME === W.newName);
+  check('wal: replay grows the database past the pages of the file', db.pageCount > chatBytes.length / db.pageSize,
+    db.pageCount + ' pages, file ' + chatBytes.length / db.pageSize);
+  // an empty -wal (after a clean checkpoint) changes nothing
+  const empty = await openSqlite(memorySource(chatBytes), { wal: memorySource(new Uint8Array(0)) });
+  check('wal: an empty -wal reads like no -wal', (await rowsOf(empty, 'ZWAMEDIAITEM')).length === W.mediaRowsWithoutWal);
+  // damaged -wal files are an error, never a silent partial answer
+  const badMagic = walBytes.slice();
+  badMagic[3] ^= 0xff;
+  check('wal: a -wal with a bad magic number is a WalError', await throwsError(
+    () => openSqlite(memorySource(chatBytes), { wal: memorySource(badMagic) }), 'magic number'));
+  const badHeader = walBytes.slice();
+  badHeader[20] ^= 0xff; // salt 2 without its checksum
+  check('wal: a -wal whose header checksum fails is a WalError', await throwsError(
+    () => openSqlite(memorySource(chatBytes), { wal: memorySource(badHeader) }), 'header checksum'));
+  check('wal: a -wal shorter than its header is a WalError', await throwsError(
+    () => openSqlite(memorySource(chatBytes), { wal: memorySource(walBytes.subarray(0, 20)) }), 'shorter than its header'));
+  let isWalError = false;
+  try {
+    await openSqlite(memorySource(chatBytes), { wal: memorySource(badMagic) });
+  } catch (e) {
+    isWalError = e instanceof WalError;
+  }
+  check('wal: the error is a WalError', isWalError);
+  // a frame damaged after the first commit: the reader keeps only the commits before it, like SQLite
+  const badFrame = walBytes.slice();
+  badFrame[walBytes.length - 1] ^= 0xff;
+  const cut = await openSqlite(memorySource(chatBytes), { wal: memorySource(badFrame) });
+  check('wal: frames after a damaged frame are not used', cut.walStats.ignoredFrames > 0, JSON.stringify(cut.walStats));
+  // a damaged database file stays an error even when the -wal holds page 1
+  const badFile = chatBytes.slice();
+  badFile[2] ^= 0xff;
+  check('wal: a damaged database file is still an error with a -wal', await throwsError(
+    () => openSqlite(memorySource(badFile), { wal: memorySource(walBytes) }), 'not a SQLite'));
+}
+// small cases written by sqlite3; the answer for each is what sqlite3 itself read (expected.walCases)
+{
+  const caseDb = async (name, withWal) => openSqlite(memorySource(readBytes('fixture-out/wal-cases/' + name + '.sqlite')),
+    withWal ? { wal: memorySource(readBytes('fixture-out/wal-cases/' + name + '.sqlite-wal')) } : {});
+  const C = expected.walCases;
+  let db = await caseDb('only-wal', true);
+  let rows = await rowsOf(db, 'T');
+  let maxV = rows.map((r) => r.V).sort().pop();
+  check('wal case: a table that exists only in the -wal (page 1 from the -wal, page size 1024)',
+    same([[rows.length, maxV]], C['only-wal'].rows) && db.pageSize === 1024, JSON.stringify([rows.length, maxV]));
+  check('wal case: without the -wal the table does not exist', C['only-wal'].aloneRows === null &&
+    await throwsError(async () => rowsOf(await caseDb('only-wal', false), 'T'), 'not found'));
+  db = await caseDb('uncommitted', true);
+  rows = await rowsOf(db, 'T');
+  check('wal case: frames of a transaction that never committed are ignored',
+    same([[rows.length, Math.max(...rows.map((r) => r.Z_PK))]], C.uncommitted.rows) && db.walStats.ignoredFrames > 0,
+    JSON.stringify([rows.length, db.walStats]));
+  db = await caseDb('restarted', true);
+  rows = await rowsOf(db, 'T');
+  check('wal case: after a checkpoint, frames with old salts are ignored and the newest edit wins',
+    same([[rows.find((r) => r.Z_PK === 1).V]], C.restarted.rows) && db.walStats.ignoredFrames > 0,
+    JSON.stringify([rows.find((r) => r.Z_PK === 1).V, db.walStats]));
+  db = await caseDb('restarted', false);
+  rows = await rowsOf(db, 'T');
+  check('wal case: the file alone holds the checkpointed version', same([[rows.find((r) => r.Z_PK === 1).V]], C.restarted.aloneRows));
 }
 {
   const db = await openSqlite(memorySource(readBytes('fixture-out/wal-flag.sqlite')));
@@ -166,6 +258,12 @@ check('a group chat, a non-ASCII chat name and a jid fallback are present',
   ['Weekend Hikers', 'Zoë Ñandú 北京', '15550100005@s.whatsapp.net'].every((n) => result.items.some((i) => i.chatName === n)));
 check('fractional seconds survive as milliseconds', result.items.some((i) => i.date !== null && i.date % 1000 === 500));
 check('no warnings on the fixture', result.warnings.length === 0, JSON.stringify(result.warnings));
+check('wal: the list replays the -wal', result.stats.wal === 'replayed' && result.stats.walPages > 0, JSON.stringify(result.stats));
+check('wal: the media of the chat that exists only in the -wal is listed',
+  W.walOnlyItems > 0 && result.items.filter((i) => i.chatId === W.walChatId).length === W.walOnlyItems,
+  String(result.items.filter((i) => i.chatId === W.walChatId).length));
+check('wal: the chat renamed in the -wal shows its newest name', result.items.some((i) => i.chatName === W.newName) &&
+  !result.items.some((i) => i.chatName === W.oldName));
 
 // ---- names ----
 const names = proposeOutputNames(result.items);
@@ -181,6 +279,36 @@ check('names: local time option shapes the same way',
 check('kinds by extension', kindOf('a/b.JPG') === 'photo' && kindOf('x.opus') === 'audio' && kindOf('noext') === 'other' && kindOf('x.unknown') === 'other');
 
 // ---- failure paths of the list ----
+{
+  // the -wal is listed in the index but its file is not in the backup folder: a loud warning, never silence
+  const noWal = await listWhatsAppMedia(async (path) => (path === walEntry.backupPath ? null : backupSource(path)));
+  check('wal: a -wal that is listed but absent gives a warning', noWal.warnings.length === 1 && noWal.stats.wal === 'unreadable' &&
+    /newest messages may be missing/.test(noWal.warnings[0]), JSON.stringify(noWal.warnings));
+  check('wal: without the -wal the newest chat and name are missing, as the warning says',
+    !noWal.items.some((i) => i.chatName === W.newName || i.chatId === W.walChatId) &&
+    noWal.items.some((i) => i.chatName === W.oldName),
+    JSON.stringify([...new Set(noWal.items.map((i) => i.chatName))].length));
+  // a damaged -wal: the same warning, and the rest of the list still works
+  const walBytes = readBytes('fixture-out/backup/' + walEntry.backupPath).slice();
+  walBytes[0] ^= 0xff;
+  const bad = await listWhatsAppMedia(async (path) => (path === walEntry.backupPath ? memorySource(walBytes) : backupSource(path)));
+  check('wal: a damaged -wal gives a warning and the rest is listed', bad.warnings.length === 1 && bad.stats.wal === 'unreadable' &&
+    bad.items.length === noWal.items.length, JSON.stringify(bad.warnings));
+  // a -wal whose read fails (a lost file, a decrypt error) gives the same warning
+  const fails = await listWhatsAppMedia(async (path) => {
+    if (path === walEntry.backupPath) throw new Error('read failed');
+    return backupSource(path);
+  });
+  check('wal: a -wal that cannot be read gives a warning', fails.warnings.length === 1 && fails.stats.wal === 'unreadable',
+    JSON.stringify(fails.warnings));
+  // the database is in WAL mode but the index lists no -wal at all (left out of the backup, or removed
+  // after a checkpoint: the reader cannot tell): a warning of its own
+  const indexNoWal = readBytes('fixture-out/manifest-without-wal.db');
+  const absent = await listWhatsAppMedia(async (path) => (path === 'Manifest.db' ? memorySource(indexNoWal) : backupSource(path)));
+  check('wal: WAL mode with no -wal in the index gives a warning', absent.warnings.length === 1 && absent.stats.wal === 'absent' &&
+    /lists no ChatStorage.sqlite-wal/.test(absent.warnings[0]), JSON.stringify([absent.stats.wal, absent.warnings]));
+  check('wal: and the list is what the database file alone holds', !absent.items.some((i) => i.chatId === W.walChatId));
+}
 check('no Manifest.db gives a clear error', await throwsError(() => listWhatsAppMedia(async () => null), 'Manifest.db'));
 
 out(total - failures + ' of ' + total + ' checks passed');

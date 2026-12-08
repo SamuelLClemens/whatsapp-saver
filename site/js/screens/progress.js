@@ -74,6 +74,17 @@ function showChoice(root, listing) {
   }
 
   root.append(el('p', 'Folder: ' + session.folderName + (session.backup.encrypted ? ' (password protected)' : '')));
+  if (listing.warnings.length) {
+    // The chat database's newest part (its write-ahead log) could not be read, or is not in the
+    // backup at all (docs/wal.md). Either way the list may be short, so say it plainly.
+    const w = el('p');
+    w.id = 'wal-warning';
+    setMessage(w, listing.stats.wal === 'absent'
+      ? 'This backup does not include the file where WhatsApp keeps its newest messages, so media from recent days may be missing from this list. Making a new backup with Finder and choosing the new folder may help. You can still save what is listed here.'
+      : 'Some of the newest messages in this backup could not be read, so media from recent days may be missing from this list. To get them, make a new backup with Finder and choose the new folder. You can still save what is listed here.', 'error');
+    w.setAttribute('role', 'alert');
+    root.append(w);
+  }
   const card = el('section', null, 'card');
   card.append(el('h2', 'What was found'));
   const rows = el('ul', null, 'kinds');
@@ -102,7 +113,6 @@ function showChoice(root, listing) {
   if (listing.missing.length) {
     notes.push(plural(listing.missing.length, 'file is', 'files are') + ' listed by WhatsApp but not in the backup. They were probably deleted from the phone or never downloaded, and cannot be saved.');
   }
-  if (listing.warnings.length) notes.push('The newest messages may be missing from this list.');
   if (notes.length) {
     const n = el('section', null, 'note');
     for (const t of notes) n.append(el('p', t));

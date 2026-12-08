@@ -4,9 +4,9 @@
 // Assumptions about the format (docs/PLAN.md facts F1 and F2, listed in docs/slices/S3.md for the
 // real-backup test to confirm): the domain below; ChatStorage.sqlite at the root of the domain;
 // ZMEDIALOCALPATH is relative to the "Message/" folder of the domain; ZMESSAGEDATE is seconds
-// since 2001-01-01.
+// since 2001-01-01. The chat database's "-wal" file is replayed when the backup holds it (docs/wal.md).
 
-import { openSqlite } from './sqlite-read.js';
+import { openSqlite, WalError } from './sqlite-read.js';
 import { readManifest } from './manifest.js';
 
 export const WA_DOMAIN = 'AppDomainGroup-group.net.whatsapp.WhatsApp.shared';
@@ -55,6 +55,11 @@ function compareItems(a, b) {
  *           date is a JS timestamp in ms (null for files no message references, which go to "Unsorted").
  *  missing: media rows whose file cannot be read: same fields plus reason
  *           ("not-in-manifest" or "file-absent"), without backupPath and size when not known.
+ *  warnings: technical lines; any warning means the newest messages may be missing from the list
+ *           (the WAL is unreadable, or not in the backup at all). The page shows one plain note.
+ *  stats.wal: "none" (not in WAL mode, no -wal), "replayed", "unreadable" (listed, but missing or
+ *           damaged) or "absent" (WAL mode, but no -wal listed); stats.walFrames and stats.walPages
+ *           count what the WAL added (counts only).
  */
 export async function listWhatsAppMedia(getSource) {
   const manifest = await readManifest(getSource, WA_DOMAIN);
@@ -65,14 +70,42 @@ export async function listWhatsAppMedia(getSource) {
   if (!chatEntry) throw new Error('ChatStorage.sqlite is not in the WhatsApp part of this backup');
   const chatSource = await getSource(chatEntry.backupPath);
   if (!chatSource) throw new Error('ChatStorage.sqlite is listed in the backup but its file is missing');
-  const db = await openSqlite(chatSource);
 
+  // The newest messages may live only in the write-ahead log. Replay it; if it is listed but cannot
+  // be read, open the database alone and say so (never a silent short list).
   const warnings = [];
-  if (db.walMode) {
-    warnings.push('ChatStorage.sqlite is in WAL mode; recent messages in a separate -wal file are not read.');
+  let walState = 'none';
+  let db = null;
+  const walEntry = byPath.get('ChatStorage.sqlite-wal');
+  if (walEntry) {
+    let walSource = null;
+    let problem = '';
+    try {
+      walSource = await getSource(walEntry.backupPath);
+      if (!walSource) problem = 'ChatStorage.sqlite-wal is listed in the backup but its file is missing';
+    } catch (e) {
+      problem = 'ChatStorage.sqlite-wal could not be read (' + (e && e.name) + ')';
+    }
+    if (walSource) {
+      try {
+        db = await openSqlite(chatSource, { wal: walSource });
+        walState = 'replayed';
+      } catch (e) {
+        if (!(e instanceof WalError) && !(e && e.name === 'DecryptError')) throw e;
+        problem = 'ChatStorage.sqlite-wal could not be read: ' + e.message;
+      }
+    }
+    if (problem) {
+      walState = 'unreadable';
+      warnings.push(problem + '; the newest messages may be missing.');
+    }
   }
-  if (byPath.has('ChatStorage.sqlite-wal')) {
-    warnings.push('The backup holds ChatStorage.sqlite-wal; it is not replayed, so the newest messages may be missing.');
+  if (!db) db = await openSqlite(chatSource);
+  if (!walEntry && db.walMode) {
+    // The header says WAL mode but the backup lists no -wal: it may have been checkpointed and
+    // removed, or left out of the backup. The reader cannot tell which, so it says so (docs/wal.md).
+    walState = 'absent';
+    warnings.push('ChatStorage.sqlite is in WAL mode but the backup lists no ChatStorage.sqlite-wal; the newest messages may be missing.');
   }
 
   // 1. media rows
@@ -98,7 +131,10 @@ export async function listWhatsAppMedia(getSource) {
   const items = [];
   const missing = [];
   const referenced = new Set();
-  const stats = { mediaRows: mediaRows.length, noLocalPath: 0, unreferenced: 0, unreferencedAbsent: 0 };
+  const stats = {
+    mediaRows: mediaRows.length, noLocalPath: 0, unreferenced: 0, unreferencedAbsent: 0, wal: walState,
+    walFrames: db.wal ? db.walStats.committedFrames : 0, walPages: db.wal ? db.walStats.pages : 0,
+  };
 
   for (const m of mediaRows) {
     if (m.localPath === null || m.localPath === '') {

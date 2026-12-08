@@ -1,14 +1,22 @@
 #!/usr/bin/env python3
 """Build a fake iPhone backup from invented chats into fixture-out/ (gitignored).
 
-Deterministic: running it twice gives identical bytes. Uses only the standard library.
+Deterministic: running it twice gives identical bytes, with one exception: SQLite picks the salts of
+a write-ahead log at random, so the -wal and -shm files (and the WAL cases) differ between runs while
+every row read from them stays the same. Uses only the standard library.
 No real name, number, chat or media appears here: every chat, jid and file is invented.
 
 Output (all inside fixture-out/):
   backup/Manifest.db            index, table Files(fileID, domain, relativePath, flags, file)
   backup/<xx>/<fileID>          every file, fileID = SHA-1 of "domain-relativePath"
   wal-flag.sqlite               a tiny database whose header says WAL mode (flag test only)
+  wal-cases/<case>.sqlite(-wal) small WAL databases (docs/wal.md); their answers come from sqlite3
+  manifest-without-wal.db       Manifest.db without its ChatStorage.sqlite-wal row (a backup that left it out)
   expected.json                 the correct answer the reader must reproduce
+
+ChatStorage.sqlite is in WAL mode, like WhatsApp's, and its newest part lives only in its -wal file
+(slice ZS-P1, docs/wal.md): chat WAL_CHAT with its messages and media, and the name of chat RENAMED.
+The -wal is written by SQLite itself (not by code here), so it is an independent check of the reader.
 
 With --encrypted the same invented chats are written to fixture-out-enc/ as an ENCRYPTED backup
 (slice S6): Manifest.plist with a key bag, an encrypted Manifest.db, every file encrypted under
@@ -54,6 +62,110 @@ CHATS = [
     ('Fish/Chips: 50%? "best"', "15550100004@s.whatsapp.net", 12, (2026, 3, 1, 0, 0, 0)),
     (None, "15550100005@s.whatsapp.net", 5, (2024, 12, 31, 23, 59, 58)),  # no name: jid is used
 ]
+
+
+WAL_CHAT = 5   # this chat, its messages and its media rows exist only in the -wal file
+RENAMED = 3    # this chat has an older name in the database file; the -wal holds the newest name
+OLD_NAME = "Old name before an edit"
+
+
+def open_wal_db(path, page_size):
+    """A new database in WAL mode that never checkpoints by itself (so data stays in the -wal)."""
+    db = sqlite3.connect(str(path))
+    db.execute("PRAGMA page_size=%d" % page_size)
+    if db.execute("PRAGMA journal_mode=WAL").fetchone()[0] != "wal":
+        sys.exit("sqlite3 did not switch to WAL mode")
+    db.execute("PRAGMA wal_autocheckpoint=0")
+    return db
+
+
+def snapshot(path):
+    """The database, -wal and -shm bytes as they are now. Call it while the connection is still open:
+    closing the last connection checkpoints the WAL into the file and deletes it."""
+    return {x: (Path(str(path) + x).read_bytes() if Path(str(path) + x).exists() else b"") for x in ("", "-wal", "-shm")}
+
+
+def oracle(files, query, wal=True):
+    """Ask sqlite3 itself what a copy of the files holds (the database alone when wal is False).
+    Runs on a throwaway copy, without the -shm, as a reader of a backup would see it."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "copy.sqlite"
+        p.write_bytes(files[""])
+        if wal and files["-wal"]:
+            Path(str(p) + "-wal").write_bytes(files["-wal"])
+        try:
+            c = sqlite3.connect(str(p))
+            try:
+                return c.execute(query).fetchall()
+            finally:
+                c.close()
+        except sqlite3.DatabaseError:
+            return None
+
+
+def remove_db(path):
+    for x in ("", "-wal", "-shm", "-journal"):
+        q = Path(str(path) + x)
+        if q.exists():
+            q.unlink()
+
+
+def wal_cases(out):
+    """Small databases for the reader's WAL edge cases. The answer for each is read by sqlite3."""
+    d = out / "wal-cases"
+    d.mkdir()
+    cases = {}
+
+    def keep(name, files, query):
+        for x, b in files.items():
+            if b or x == "":
+                (d / (name + ".sqlite" + x)).write_bytes(b)
+        rows = oracle(files, query)
+        cases[name] = {"rows": rows, "aloneRows": oracle(files, query, wal=False),
+                       "walBytes": len(files["-wal"]), "fileBytes": len(files[""]), "query": query}
+
+    # 1. the table exists only in the WAL; the page size differs from ChatStorage's (1024, not 512)
+    p = d / "work.sqlite"
+    db = open_wal_db(p, 1024)
+    db.execute("CREATE TABLE T (Z_PK INTEGER PRIMARY KEY, V TEXT)")
+    db.executemany("INSERT INTO T VALUES (?,?)", [(i, "only in the WAL %d" % i) for i in range(1, 31)])
+    db.commit()
+    keep("only-wal", snapshot(p), "SELECT count(*), max(V) FROM T")
+    db.close(); remove_db(p)
+
+    # 2. a transaction that never committed: SQLite spills its pages into the WAL without a commit frame
+    db = open_wal_db(p, 512)
+    db.execute("CREATE TABLE T (Z_PK INTEGER PRIMARY KEY, V TEXT)")
+    db.executemany("INSERT INTO T VALUES (?,?)", [(i, "checkpointed %d" % i) for i in range(1, 21)])
+    db.commit()
+    db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    db.executemany("INSERT INTO T VALUES (?,?)", [(i, "committed in the WAL %d" % i) for i in range(21, 31)])
+    db.commit()
+    db.execute("PRAGMA cache_size=10")
+    db.execute("PRAGMA cache_spill=10")
+    db.execute("BEGIN")
+    db.executemany("INSERT INTO T VALUES (?,?)", [(i, "never committed %d %s" % (i, "y" * 80)) for i in range(31, 3000)])
+    files = snapshot(p)
+    if len(files["-wal"]) < 20 * 536:
+        sys.exit("wal case 'uncommitted': SQLite did not spill the open transaction into the -wal")
+    keep("uncommitted", files, "SELECT count(*), max(Z_PK) FROM T")
+    db.rollback(); db.close(); remove_db(p)
+
+    # 3. a WAL reused after a checkpoint: new salts, one new commit, old frames of the same page behind it
+    db = open_wal_db(p, 512)
+    db.execute("CREATE TABLE T (Z_PK INTEGER PRIMARY KEY, V TEXT)")
+    db.executemany("INSERT INTO T VALUES (?,?)", [(i, "row %d" % i) for i in range(1, 11)])
+    db.commit()
+    for n in range(1, 21):
+        db.execute("UPDATE T SET V = ? WHERE Z_PK = 1", ("older edit %d" % n,))
+        db.commit()
+    db.execute("PRAGMA wal_checkpoint(PASSIVE)")
+    db.execute("UPDATE T SET V = 'newest edit' WHERE Z_PK = 1")
+    db.commit()
+    keep("restarted", snapshot(p), "SELECT V FROM T WHERE Z_PK = 1")
+    db.close(); remove_db(p)
+    return cases
 
 
 def sha1(s):
@@ -404,24 +516,46 @@ def main(encrypted=False):
     for i in range(150):
         files.append(("CameraRollDomain", "Media/DCIM/100APPLE/IMG_%04d.JPG" % i, 1, None))
 
-    # ChatStorage.sqlite
+    # ChatStorage.sqlite, in WAL mode: the older part is checkpointed into the file, the newest part
+    # (chat WAL_CHAT and the name of chat RENAMED) exists only in the -wal file.
     cs = OUT / "ChatStorage.sqlite"
-    db = sqlite3.connect(str(cs))
-    db.execute("PRAGMA page_size=%d" % SCHEMA_PAGE)
-    db.execute("PRAGMA journal_mode=DELETE")
+    remove_db(cs)
+    db = open_wal_db(cs, SCHEMA_PAGE)
     db.executescript("""
 CREATE TABLE ZWACHATSESSION ( Z_PK INTEGER PRIMARY KEY, Z_ENT INTEGER, ZCONTACTJID VARCHAR, ZPARTNERNAME VARCHAR );
 CREATE TABLE ZWAMESSAGE ( Z_PK INTEGER PRIMARY KEY, Z_ENT INTEGER, ZCHATSESSION INTEGER, ZISFROMME INTEGER, ZMESSAGEDATE TIMESTAMP, ZTEXT VARCHAR );
 CREATE TABLE ZWAMEDIAITEM ( Z_PK INTEGER PRIMARY KEY, Z_ENT INTEGER, ZMESSAGE INTEGER, ZFILESIZE INTEGER, ZMEDIALOCALPATH VARCHAR, ZTITLE VARCHAR );
 """)
-    db.executemany("INSERT INTO ZWACHATSESSION VALUES (?,?,?,?)", [(p, 22, j, nm) for p, j, nm in chat_rows])
-    db.executemany("INSERT INTO ZWAMESSAGE VALUES (?,?,?,?,?,?)", [(p, 9, s, fm, d, tx) for p, s, d, tx, fm in msg_rows])
-    db.executemany("INSERT INTO ZWAMEDIAITEM VALUES (?,?,?,?,?,?)",
-                   [(p, 8, m, sz, lp, ti) for p, m, lp, ti, sz in media_rows])
+    session_of = {p: s for p, s, d, tx, fm in msg_rows}
+    in_wal = lambda chat: chat == WAL_CHAT  # noqa: E731
+
+    def write_rows(late):
+        db.executemany("INSERT INTO ZWACHATSESSION VALUES (?,?,?,?)",
+                       [(p, 22, j, OLD_NAME if p == RENAMED else nm) for p, j, nm in chat_rows if in_wal(p) == late])
+        db.executemany("INSERT INTO ZWAMESSAGE VALUES (?,?,?,?,?,?)",
+                       [(p, 9, s, fm, d, tx) for p, s, d, tx, fm in msg_rows if in_wal(s) == late])
+        db.executemany("INSERT INTO ZWAMEDIAITEM VALUES (?,?,?,?,?,?)",
+                       [(p, 8, m, sz, lp, ti) for p, m, lp, ti, sz in media_rows if in_wal(session_of[m]) == late])
+        db.commit()
+
+    write_rows(False)
+    if db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()[0] != 0:
+        sys.exit("checkpoint of ChatStorage.sqlite did not complete")
+    write_rows(True)
+    renamed = [nm for p, j, nm in chat_rows if p == RENAMED][0]
+    db.execute("UPDATE ZWACHATSESSION SET ZPARTNERNAME = ? WHERE Z_PK = ?", (renamed, RENAMED))
     db.commit()
+    chat_files = snapshot(cs)
     db.close()
-    files.append((WA, "ChatStorage.sqlite", 1, cs.read_bytes()))
-    cs.unlink()
+    remove_db(cs)
+    # sqlite3 itself must see the newest part only with the -wal, or the fixture proves nothing
+    count_q = "SELECT (SELECT count(*) FROM ZWAMEDIAITEM), (SELECT ZPARTNERNAME FROM ZWACHATSESSION WHERE Z_PK = %d)" % RENAMED
+    with_wal, alone = oracle(chat_files, count_q), oracle(chat_files, count_q, wal=False)
+    if with_wal != [(len(media_rows), renamed)] or alone is None or alone[0][0] >= len(media_rows) or alone[0][1] != OLD_NAME:
+        sys.exit("ChatStorage fixture: the -wal does not hold the newest part as intended: %r %r" % (with_wal, alone))
+    files.append((WA, "ChatStorage.sqlite", 1, chat_files[""]))
+    files.append((WA, "ChatStorage.sqlite-wal", 1, chat_files["-wal"]))
+    files.append((WA, "ChatStorage.sqlite-shm", 1, chat_files["-shm"]))
     if encrypted:
         # In the WhatsApp domain but outside Message/Media/, so it is not a media item.
         files.append((WA, "Message/large-test.bin", 1, large_bytes()))
@@ -493,6 +627,17 @@ CREATE TABLE ZWAMEDIAITEM ( Z_PK INTEGER PRIMARY KEY, Z_ENT INTEGER, ZMESSAGE IN
         if p.exists():
             p.unlink()
 
+    cases = {} if encrypted else wal_cases(OUT)
+    if not encrypted:
+        # the same index without the -wal row: the reader must warn, since the newest part may be lost
+        nowal = OUT / "manifest-without-wal.db"
+        shutil.copyfile(str(OUT / "backup" / "Manifest.db"), str(nowal))
+        db = sqlite3.connect(str(nowal))
+        if db.execute("DELETE FROM Files WHERE domain = ? AND relativePath = 'ChatStorage.sqlite-wal'", (WA,)).rowcount != 1:
+            sys.exit("manifest-without-wal.db: the -wal row was not found")
+        db.commit()
+        db.close()
+
     # Expected answer
     def sort_key(e):
         return (e["chatName"], e["date"] if e["date"] is not None else 0, e["relativePath"])
@@ -531,6 +676,13 @@ CREATE TABLE ZWAMEDIAITEM ( Z_PK INTEGER PRIMARY KEY, Z_ENT INTEGER, ZMESSAGE IN
         "fileSizeSum": sum(r[4] for r in media_rows),
         "maxTitleLength": max(len(t) for t in titles),
         "noLocalPath": sum(1 for r in media_rows if r[2] is None),
+        "chatStorageWal": {
+            "walChat": WAL_CHAT, "renamedChat": RENAMED, "oldName": OLD_NAME, "newName": renamed,
+            "mediaRowsWithoutWal": alone[0][0], "walBytes": len(chat_files["-wal"]),
+            "walChatId": [j for p, j, nm in chat_rows if p == WAL_CHAT][0],
+            "walOnlyItems": sum(1 for e in items if e["chatId"] == [j for p, j, nm in chat_rows if p == WAL_CHAT][0]),
+        },
+        "walCases": cases,
         "items": items,
         "missing": missing,
         "names": names,
