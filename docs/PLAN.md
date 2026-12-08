@@ -95,8 +95,9 @@ no first-hand test. None of these ship as a claim before slice S2 measures them.
   https://github.com/jsharkey13/iphone_backup_decrypt , https://github.com/dunhamsteve/ios ,
   https://www.oreilly.com/library/view/practical-mobile-forensics/9781788839198/6c69c5a8-5226-4211-916e-9a56fd7bdd2c.xhtml ,
   https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/wrapKey
-  ESTIMATED (reasoning, not measured): WebCrypto decrypts a whole file at once, so very large
-  videos may not fit in memory, and the key step may take a long time.
+  Large videos: measured by slice ZS-P4 (2026-12-08, `docs/memory.md`): files are decrypted and
+  copied in 1 MiB pieces and peak memory stays flat up to 3 GiB in Chrome. Safari and Firefox
+  are not measured (ESTIMATED). The key step may still take a long time.
 - F4 CONFIRMED. Terminal needs Full Disk Access to read the backup folder. Chrome and Edge
   refuse to open anything under `~/Library` or Application Support with the folder picker
   (`showDirectoryPicker`).
