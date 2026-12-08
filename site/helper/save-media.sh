@@ -20,7 +20,8 @@ main() {
 
   # The backup domain of the chat app. It must match the backup exactly, so it keeps the app's real name.
   local WA_DOMAIN='AppDomainGroup-group.net.whatsapp.WhatsApp.shared'
-  local BACKUP='' OUT='' DRY=0 OPEN=1
+  local BACKUP='' OUT='' DRY=0 OPEN=1 VERIFY=0
+  local REPORT_NAME='Zimsaved copy report.csv'
   umask 077                                     # new folders 700, new files 600
   typeset -g TMP='' CURPART=''                 # global: the exit trap runs after local variables are gone
   local RS=$'\x1e' US=$'\x1f'
@@ -35,9 +36,12 @@ main() {
     say '  --backup DIR   the backup folder to read (default: the newest one Finder made)'
     say '  --out DIR      where to put the copies (default: ~/Pictures/Zimsaved)'
     say '  --dry-run      count what would be copied, write nothing'
+    say '  --verify       copy nothing: read the copies in --out again and compare each with the backup'
     say '  --no-open      do not open the output folder when finished'
     say '  --help         show this text'
     say ''
+    say 'After every copy run each saved file is read again and compared with the backup (SHA-256).'
+    say 'The result is written to "Zimsaved copy report.csv" in the output folder.'
     say 'The backup is only read. Nothing is sent anywhere. The backup must not be encrypted.'
   }
   cleanup() {
@@ -81,6 +85,7 @@ main() {
     case $1 in
       --help|-h) usage; return 0 ;;
       --dry-run) DRY=1; shift ;;
+      --verify)  VERIFY=1; shift ;;
       --no-open) OPEN=0; shift ;;
       --backup)  (( $# >= 2 )) || fail 2 'The option --backup needs a folder.'; BACKUP=$2; shift 2 ;;
       --backup=*) BACKUP=${1#--backup=}; shift ;;
@@ -130,6 +135,8 @@ main() {
     fail 1 'The output folder must not be inside the backup folder.'
   fi
   if [[ -e $OUT && ! -d $OUT ]]; then fail 1 'The output path exists and is not a folder.'; fi
+  (( VERIFY && DRY )) && fail 2 'Use either --verify or --dry-run, not both.'
+  (( VERIFY )) && [[ ! -d $OUT ]] && fail 1 'There is no output folder to check. Give the folder with --out.'
 
   local plist=''
   if [[ -f $BACKUP/Manifest.plist ]]; then
@@ -281,7 +288,7 @@ CREATE TABLE meta AS SELECT
   else
     fsize() { SZ=$(wc -c <"$1" 2>/dev/null </dev/null) || SZ=-1; SZ=${SZ//[[:space:]]/}; }
   fi
-  local -a A_SRC A_REL A_EXT A_TCH A_SZ
+  local -a A_SRC A_REL A_EXT A_TCH A_SZ A_DEST
   local fid rel ext tch total=0 N=0 missing=0
   while IFS= read -r -d $RS rec; do
     F=("${(@ps:\x1f:)rec}")
@@ -294,7 +301,7 @@ CREATE TABLE meta AS SELECT
     find_src $fid
     if [[ -f $SRCP ]]; then fsize "$SRCP"; else SZ=-1; fi
     (( SZ >= 0 )) && (( total += SZ ))
-    A_SRC+=("$SRCP"); A_REL+=("$rel"); A_EXT+=("$ext"); A_TCH+=("$tch"); A_SZ+=("$SZ")
+    A_SRC+=("$SRCP"); A_REL+=("$rel"); A_EXT+=("$ext"); A_TCH+=("$tch"); A_SZ+=("$SZ"); A_DEST+=('')
     (( ++N ))
   done <"$TMP/plan.txt"
 
@@ -314,7 +321,7 @@ CREATE TABLE meta AS SELECT
     dfw=(${=dfline})
     freekb=$dfw[4]
   fi
-  if [[ $freekb == <-> ]]; then
+  if (( ! VERIFY )) && [[ $freekb == <-> ]]; then
     if (( freekb < total / 1024 + 51200 )); then
       human $total
       fail 5 "There is not enough free space on the disk to save the media (about $REPLY needed, plus a small margin). Free some space or choose another folder with --out, then run this again."
@@ -326,10 +333,10 @@ CREATE TABLE meta AS SELECT
   # zsh's own mkdir, mv, chmod and rm save a process per call; the system ones are the fallback.
   zmodload -F zsh/files b:mkdir b:mv b:chmod b:rm 2>/dev/null
   local d
-  local copied=0 skipped=0 failed=0 bytes=0 i sz src stem cand k act kind
+  local copied=0 skipped=0 failed=0 bytes=0 i sz src stem cand k act kind notfound=0
   local tty=0
   [[ -t 1 ]] && tty=1
-  (( DRY )) || mkdir -p -- "$OUT" || fail 1 'Could not make the output folder.'
+  (( DRY || VERIFY )) || mkdir -p -- "$OUT" || fail 1 'Could not make the output folder.'
   for (( i=1; i<=N; i++ )); do
     sz=$A_SZ[i]
     if (( sz < 0 )); then
@@ -347,6 +354,9 @@ CREATE TABLE meta AS SELECT
       done
       if [[ $act == skip ]]; then
         (( ++skipped ))
+        A_DEST[i]=$cand
+      elif (( VERIFY )); then
+        (( ++notfound ))                         # no copy of this file in the folder
       elif (( DRY )); then
         (( ++copied )); (( bytes += sz ))
         kind_of $ext; (( kc[$REPLY]++ )); (( ks[$REPLY] += sz ))
@@ -361,6 +371,7 @@ CREATE TABLE meta AS SELECT
             if [[ ! -e $cand && ! -L $cand ]] && mv -- "$CURPART" "$cand" 2>/dev/null && [[ ! -e $CURPART ]]; then
               (( ++copied )); (( bytes += sz ))
               kind_of $ext; (( kc[$REPLY]++ )); (( ks[$REPLY] += sz ))
+              A_DEST[i]=$cand
             else
               (( ++failed ))
             fi
@@ -381,6 +392,85 @@ CREATE TABLE meta AS SELECT
   done
   (( tty )) && printf '\n'
 
+  # ---- verify: read every copy again and compare it with the backup (slice ZS-DEL1) ----------
+  # Both sides are hashed here, from the files as they are now; nothing from the copy step is trusted.
+  # A file counts only when its size and SHA-256 agree. Nothing in the backup or on the phone is touched.
+  local vok=0 vbad=0 vunread=0 vchecked=0 reportnote=''
+  if (( ! DRY )); then
+    local -a HB HS VROWS bsrc bdst bsz
+    hash_batch() {                             # paths in "$@" -> HB, same order; an empty entry = unreadable
+      HB=()
+      local line p
+      if (( $+commands[shasum] )); then
+        while IFS= read -r line; do
+          [[ $line == \\* ]] && line=${line[2,-1]}
+          HB+=("${line[1,64]}")
+        done < <(shasum -a 256 -- "$@" 2>/dev/null </dev/null)
+      elif (( $+commands[sha256sum] )); then
+        while IFS= read -r line; do
+          [[ $line == \\* ]] && line=${line[2,-1]}
+          HB+=("${line[1,64]}")
+        done < <(sha256sum -- "$@" 2>/dev/null </dev/null)
+      fi
+      if (( $#HB != $# )); then                # a file could not be read: hash one by one
+        HB=()
+        for p in "$@"; do
+          if (( $+commands[shasum] )); then line=$(shasum -a 256 -- "$p" 2>/dev/null </dev/null)
+          else line=$(sha256sum -- "$p" 2>/dev/null </dev/null); fi
+          [[ $line == \\* ]] && line=${line[2,-1]}
+          HB+=("${line[1,64]}")
+        done
+      fi
+    }
+    flush_batch() {                            # compare the files collected in bsrc and bdst
+      (( $#bsrc )) || return 0
+      local m
+      hash_batch "${bsrc[@]}"; HS=("${HB[@]}")
+      hash_batch "${bdst[@]}"
+      for (( m=1; m<=$#bsrc; m++ )); do
+        (( ++vchecked ))
+        fsize "$bdst[m]"
+        if [[ $HS[m] != [0-9a-f](#c64) || $HB[m] != [0-9a-f](#c64) ]]; then
+          (( ++vunread ))
+        elif [[ $HS[m] == $HB[m] ]] && (( SZ == bsz[m] )); then
+          (( ++vok ))
+          VROWS+=("${bdst[m]#$OUT/}$US$SZ$US$HB[m]")
+        else
+          (( ++vbad ))
+        fi
+      done
+      bsrc=(); bdst=(); bsz=()
+    }
+    for (( i=1; i<=N; i++ )); do
+      [[ -n $A_DEST[i] ]] || continue
+      bsrc+=("$A_SRC[i]"); bdst+=("$A_DEST[i]"); bsz+=("$A_SZ[i]")
+      (( $#bsrc >= 100 )) && flush_batch
+    done
+    flush_batch
+    # The report: path,bytes,sha256 of the verified files, sorted by the bytes of the path, "\n" line ends.
+    # The web page writes the same format (site/js/lib/report.js).
+    CURPART=$OUT/.wa-saver.$$.report
+    {
+      print -r -- 'path,bytes,sha256'
+      local row rp2
+      if (( $#VROWS )); then
+        print -r -l -- "${VROWS[@]}" | LC_ALL=C sort | while IFS= read -r row; do
+          F=("${(@ps:\x1f:)row}")
+          rp2=$F[1]
+          if [[ $rp2 == *[,\"]* || $rp2 == *$'\r'* ]]; then rp2='"'${rp2//\"/\"\"}'"'; fi
+          print -r -- "$rp2,$F[2],$F[3]"
+        done
+      fi
+    } >"$CURPART" 2>/dev/null
+    chmod 600 "$CURPART" 2>/dev/null
+    if mv -f -- "$CURPART" "$OUT/$REPORT_NAME" 2>/dev/null && [[ ! -e $CURPART ]]; then
+      reportnote="Report: $REPORT_NAME (in the output folder)"
+    else
+      reportnote='The report file could not be written.'
+    fi
+    rm -f -- "$CURPART" 2>/dev/null; CURPART=''
+  fi
+
   # ---- summary: counts only, no chat names, numbers or file names ---------------------------
   local part='' kd
   for kd in photo video audio document other; do
@@ -391,20 +481,34 @@ CREATE TABLE meta AS SELECT
   human $bytes
   (( missing += unmatched ))
   say ''
-  if (( DRY )); then say 'Dry run: nothing was written.'; else say 'Done.'; fi
+  if (( DRY )); then say 'Dry run: nothing was written.'
+  elif (( VERIFY )); then say 'Check only: nothing was copied.'
+  else say 'Done.'; fi
   say "Chats with media: $chats"
   say "Files in the backup: $N"
-  if (( DRY )); then say "Would copy: $copied ($REPLY)"; else say "Copied: $copied ($REPLY)"; fi
-  [[ -n $part ]] && say "By kind: $part"
-  say "Skipped (already saved): $skipped"
+  if (( VERIFY )); then :
+  elif (( DRY )); then say "Would copy: $copied ($REPLY)"
+  else say "Copied: $copied ($REPLY)"; fi
+  [[ -n $part && $VERIFY == 0 ]] && say "By kind: $part"
+  if (( VERIFY )); then say "No copy found in the folder: $notfound"; else say "Skipped (already saved): $skipped"; fi
   say "Missing from the backup: $missing"
   (( failed )) && say "Could not copy: $failed"
   if (( ! DRY )); then
+    say "Checked against the backup (SHA-256): $vchecked"
+    say "Verified, identical to the backup: $vok"
+    (( vbad )) && say "Different from the backup: $vbad"
+    (( vunread )) && say "Could not be read: $vunread"
+    if (( vok == vchecked && vchecked > 0 && vbad == 0 && vunread == 0 && failed == 0 && notfound == 0 )); then
+      say 'Every copy was read again and matches the backup.'
+    else
+      say 'NOT every copy is proven to match the backup. Do not delete anything from the phone on the strength of this run. Run it again with --out set to a new, empty folder.'
+    fi
+    say "$reportnote"
     [[ -n $OLDNOTE ]] && say "$OLDNOTE"
     say "Saved in: $OUT"
-    (( OPEN )) && open -- "$OUT" 2>/dev/null </dev/null
+    (( OPEN && ! VERIFY )) && open -- "$OUT" 2>/dev/null </dev/null
   fi
-  (( failed )) && return 1
+  (( failed || vbad || vunread || notfound )) && return 1
   return 0
 }
 

@@ -337,6 +337,18 @@ Backlog B8 and B9. Each is one session. None changes the phone except ZS-DEL4 to
 - ZS-DEL1 Verified-copy report. Per file name, size and SHA-256 written into the output folder, plus a "verify" re-read
   of disk against the source, on the web page and in the helper. Done when both routes give the same list on the fixture
   and a damaged copy is caught. No phone contact.
+  - SHIPPED 2026-12-09. Both routes write `Zimsaved copy report.csv` (`path,bytes,sha256`, sorted by the bytes of the path,
+    UTF-8, `\n`) into the output folder, listing only the files proven identical to the backup. Web: after a run into a folder,
+    `site/js/lib/report.js` reads every file again from the folder and from the backup, hashes both (`sha256.js`, 1 MiB steps)
+    and compares size and hash; running again into the same folder is the web "verify" (a same-size different file is skipped
+    by the writer and then caught). Helper: the same pass after every run, and `--verify` checks the copies without copying.
+    Exit code 1 and "NOT every copy is proven" when anything differs, is unreadable, is missing or failed to copy.
+    Limits, stated plainly: the ZIP route (Safari, Firefox) cannot read its downloads back, so it is not checked and the done
+    screen says so. A run with a kind unticked says what the check does not cover. The two routes list the same files and the
+    same SHA-256 values; names differ only by the known `?` and `"` fold and by the numbering order of files in one second.
+    Tests: `scripts/test_verify.js` (21), `scripts/test_helper.py` (damaged, missing, refused cases), web flow test, Route A test.
+    The gate for ZS-DEL2 is: the done screen's check card says every copy matches, or the helper prints "Every copy was read
+    again and matches the backup." and exits 0.
 - ZS-DEL2 "Free up the phone" page, shown only after ZS-DEL1 passes: the app's own storage steps (iPhone and Android), the
   Photos copies, and what a delete cannot undo. The person does it; the tool changes nothing. Needs the owner's OK on the
   texts, a re-read of the SEEN claims at the official pages, and counsel on the wording.

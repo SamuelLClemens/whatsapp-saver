@@ -4,6 +4,7 @@ import { el, button, linkButton, setMessage, makeThrottle, fmtBytes, fmtCount, p
 import { session, clearBackup } from '../lib/session.js';
 import { listChatMedia, proposeOutputNames } from '../backup/chat-media.js';
 import { canPickFolder, chooseFolderWriter, createZipWriter, ZIP_PART_BYTES, SaveAborted } from '../lib/save.js';
+import { verifyFolder } from '../lib/report.js';
 
 const KINDS = [
   { id: 'photo', label: 'Photos', on: true },
@@ -198,7 +199,8 @@ async function run(root, writer, sel, items, names) {
   root.append(bar, live, detail, el('p', 'Keep this page open until it says it is finished. You can cancel at any time; what is saved stays saved.'), cancel);
 
   const ctl = new AbortController();
-  const result = { saved: 0, skipped: 0, failed: 0, cancelled: false, total: sel.idx.length, bytes: 0, reasons: {}, kind: writer.kind, folderName: '', parts: 0 };
+  const result = { saved: 0, skipped: 0, failed: 0, cancelled: false, total: sel.idx.length, bytes: 0, reasons: {}, kind: writer.kind, folderName: '', parts: 0, verify: null };
+  const handled = []; // { path, backupPath } of every file now in the folder, for the check at the end
   const stop = () => ctl.abort();
   cancel.addEventListener('click', () => { cancel.disabled = true; live.textContent = 'Stopping.'; stop(); });
   const leave = () => ctl.abort(); // leaving this page ends the run
@@ -231,6 +233,7 @@ async function run(root, writer, sel, items, names) {
         const source = await session.backup.getSource(item.backupPath);
         if (!source) throw new Error('missing');
         const r = await writer.add(names[i], source, { signal: ctl.signal, date: item.date });
+        if (r.path) handled.push({ path: r.path, backupPath: item.backupPath });
         if (r.status === 'skipped') result.skipped++;
         else {
           result.saved++;
@@ -254,6 +257,24 @@ async function run(root, writer, sel, items, names) {
       const f = await writer.finish();
       result.folderName = f.folderName || '';
       result.parts = f.parts || 0;
+      if (writer.kind === 'folder' && handled.length) {
+        // Read every copy again from the disk and from the backup and compare (docs/PLAN.md, ZS-DEL1).
+        root.querySelector('h1').textContent = 'Checking your copies';
+        bar.setAttribute('aria-label', 'Copies checked');
+        bar.max = handled.length;
+        bar.value = 0;
+        live.textContent = 'Reading every saved file again and comparing it with the backup.';
+        try {
+          result.verify = await verifyFolder(writer.root, handled, {
+            signal: ctl.signal,
+            getSource: session.backup.getSource,
+            onProgress: (n, of) => { bar.value = n; detail.textContent = fmtCount(n) + ' of ' + fmtCount(of) + ' files checked'; },
+          });
+        } catch (e) {
+          result.verify = { checked: handled.length, ok: 0, mismatched: 0, unreadable: 0, reportWritten: false, stopped: true };
+        }
+        result.verify.notIncluded = items.length - sel.idx.length; // backup files whose kind was not ticked
+      }
     }
   } catch (e) {
     result.cancelled = true; // the writer itself failed: stop and report what was done

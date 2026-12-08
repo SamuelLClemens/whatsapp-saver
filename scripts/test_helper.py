@@ -179,13 +179,39 @@ def snapshot(folder):
         xa = subprocess.run(["xattr", "-lr", str(folder)], capture_output=True, text=True).stdout
     return snap, xa
 
+REPORT = "Zimsaved copy report.csv"
+
 def tree(folder):
+    """The media files of an output folder. The verified-copy report is not media: it has its own checks."""
     out = {}
     if not Path(folder).exists(): return out
     for p in sorted(Path(folder).rglob("*")):
-        if p.is_file():
+        if p.is_file() and not (p.parent == Path(folder) and p.name == REPORT):
             out[unicodedata.normalize("NFC", p.relative_to(folder).as_posix())] = p.read_bytes()
     return out
+
+def csv_field(s): return '"' + s.replace('"', '""') + '"' if any(c in s for c in ',"\r\n') else s
+
+def report_text(rows):
+    """Reference for the verified-copy report (written independently of the helper): path,bytes,sha256,
+    sorted by the UTF-8 bytes of the path, \\n line ends. site/js/lib/report.js writes the same format;
+    scripts/test_verify.js holds the same golden text."""
+    lines = ["path,bytes,sha256"]
+    for path, size, sha in sorted(rows, key=lambda r: r[0].encode("utf-8")):
+        lines.append(f"{csv_field(path)},{size},{sha}")
+    return "\n".join(lines) + "\n"
+
+GOLDEN_ROWS = [("b/2024-03/y.jpg", 5, "11" * 32), ('a, "quoted"/z.jpg', 7, "22" * 32),
+               ("a/\u00e9.jpg", 0, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"), ("a/z.jpg", 9, "33" * 32)]
+GOLDEN = ('path,bytes,sha256\n"a, ""quoted""/z.jpg",7,' + "22" * 32 + "\na/z.jpg,9," + "33" * 32
+          + "\na/\u00e9.jpg,0,e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\nb/2024-03/y.jpg,5," + "11" * 32 + "\n")
+
+def expected_report(expected):
+    return report_text([(k, len(v), hashlib.sha256(v).hexdigest()) for k, v in expected.items()])
+
+def norm_report(text):
+    """Paths in NFC, so a file system that stores another normal form does not matter."""
+    return unicodedata.normalize("NFC", text)
 
 def norm(d): return {unicodedata.normalize("NFC", k): v for k, v in d.items()}
 
@@ -236,6 +262,7 @@ def run_all(sandbox, has_plutil):
     out1 = sandbox / "out1"
     r = run(["--backup", str(backup), "--out", str(out1), "--no-open"], home, tmpd)
     got = tree(out1)
+    r0 = r
     check("run 1: exit code 0", r.returncode == 0, r.stdout + r.stderr)
     check("run 1: output tree equals the expected tree (names and bytes)", got == expected,
           f"missing {sorted(set(expected) - set(got))}; extra {sorted(set(got) - set(expected))}; "
@@ -261,12 +288,59 @@ def run_all(sandbox, has_plutil):
     check("run 2: tree unchanged and no file was rewritten", tree(out1) == expected and
           ino == {k: (p.stat().st_ino, p.stat().st_mtime_ns) for k in expected for p in [out1 / k]})
 
+    # 2b. the verified-copy report and the check mode (slice ZS-DEL1)
+    check("report format: the Python reference gives the golden text that test_verify.js also holds",
+          report_text(GOLDEN_ROWS) == GOLDEN)
+    rep1 = out1 / REPORT
+    check("run 1: the report exists, is mode 600 and equals the reference computed from the copied files",
+          rep1.exists() and (rep1.stat().st_mode & 0o777) == 0o600
+          and norm_report(rep1.read_text(encoding="utf-8")) == expected_report(expected),
+          rep1.read_text(encoding="utf-8")[:400] if rep1.exists() else "missing")
+    for want in ("Verified, identical to the backup: 21", "Checked against the backup (SHA-256): 21",
+                 "Every copy was read again and matches the backup.", "Report: " + REPORT):
+        check(f"run 1: says '{want}'", want in r0.stdout, r0.stdout)
+    check("run 1: nothing but the media tree and the report is in the folder (no part files)",
+          sorted(p.name for p in out1.iterdir() if p.is_file()) == [REPORT])
+    check("run 2: the report is unchanged by a second run", norm_report(rep1.read_text(encoding="utf-8")) == expected_report(expected))
+    rv = run(["--backup", str(backup), "--out", str(out1), "--verify", "--no-open"], home, tmpd)
+    check("verify mode: exit 0, copies nothing, every file matches", rv.returncode == 0 and "Check only: nothing was copied." in rv.stdout
+          and "Verified, identical to the backup: 21" in rv.stdout and "No copy found in the folder: 0" in rv.stdout and tree(out1) == expected,
+          rv.stdout + rv.stderr)
+    # a damaged copy: one byte changed, same size (so the size check alone would pass it)
+    out2b = sandbox / "out2b"
+    shutil.copytree(out1, out2b)
+    dmg = out2b / f"{G}/{month(T1)}/{stamp(T1)}.jpg"
+    raw = bytearray(dmg.read_bytes()); raw[3] ^= 1; dmg.write_bytes(bytes(raw))
+    rd = run(["--backup", str(backup), "--out", str(out2b), "--verify", "--no-open"], home, tmpd)
+    want_rows = [(k, len(v), hashlib.sha256(v).hexdigest()) for k, v in expected.items() if k != unicodedata.normalize("NFC", f"{G}/{month(T1)}/{stamp(T1)}.jpg")]
+    check("damaged copy (one byte, same size): verify exits 1 and says one file differs and the copies are not proven",
+          rd.returncode == 1 and "Different from the backup: 1" in rd.stdout and "Verified, identical to the backup: 20" in rd.stdout
+          and "NOT every copy is proven" in rd.stdout and "Every copy was read again" not in rd.stdout, rd.stdout + rd.stderr)
+    check("damaged copy: the damaged file is left out of the report", norm_report((out2b / REPORT).read_text(encoding="utf-8")) == report_text(want_rows))
+    check("damaged copy: the helper did not repair or touch it", dmg.read_bytes() == bytes(raw))
+    # a missing copy
+    out2c = sandbox / "out2c"
+    shutil.copytree(out1, out2c)
+    gone = out2c / f"{G}/{month(T1)}/{stamp(T1)}.jpg"; gone.unlink()
+    rm_ = run(["--backup", str(backup), "--out", str(out2c), "--verify", "--no-open"], home, tmpd)
+    check("missing copy: verify exits 1 and says no copy was found for one file",
+          rm_.returncode == 1 and "No copy found in the folder: 1" in rm_.stdout and "NOT every copy is proven" in rm_.stdout, rm_.stdout)
+    check("missing copy: verify never creates the file", not gone.exists())
+    # verify needs a folder; --verify with --dry-run is refused
+    rn = run(["--backup", str(backup), "--out", str(sandbox / "no-such-folder"), "--verify", "--no-open"], home, tmpd)
+    check("verify with no output folder: refused, nothing created", rn.returncode == 1 and not (sandbox / "no-such-folder").exists(), rn.stdout + rn.stderr)
+    rb = run(["--backup", str(backup), "--out", str(out1), "--verify", "--dry-run"], home, tmpd)
+    check("verify with --dry-run: refused with exit 2", rb.returncode == 2, rb.stdout + rb.stderr)
+    # a dry run proves nothing, so it must not claim to
+    # the output with a damaged copy must not leak names or file names either
+    check("verify output holds no chat names, numbers or file names", not any(s_ in rd.stdout + rd.stderr + rv.stdout for s_ in SECRETS))
+
     # 3. dry run writes nothing
     out3 = sandbox / "out3"
     r = run(["--backup", str(backup), "--out", str(out3), "--no-open", "--dry-run"], home, tmpd)
     check("dry run: exit 0, says nothing was written, output folder not created",
           r.returncode == 0 and "Dry run: nothing was written." in r.stdout and not out3.exists()
-          and "Would copy: 21 (" in r.stdout, r.stdout + r.stderr)
+          and "Would copy: 21 (" in r.stdout and "Verified" not in r.stdout, r.stdout + r.stderr)
 
     # 4. an existing different file is kept, the new one gets a numbered name
     out4 = sandbox / "out4"; target = out4 / f"{G}/{month(T1)}/{stamp(T1)}.jpg"
