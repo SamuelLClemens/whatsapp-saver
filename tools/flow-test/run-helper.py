@@ -15,12 +15,12 @@ Screenshots: ~/Library/Caches/nomadic-audit/shots-s5b (outside the repo). Needs 
 import base64, hashlib, importlib.util, json, os, shutil, subprocess, sys, tempfile, unicodedata, urllib.request
 from pathlib import Path
 
-sys.path.insert(0, str(Path.home() / "Library" / "Caches" / "nomadic-audit"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 import cdp  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 SITE = ROOT / "site"
-SHOTS = Path.home() / "Library" / "Caches" / "nomadic-audit" / "shots-s5b"
+SHOTS = cdp.CACHE_DIR / "shots-s5b"
 SAVE, PHOTOS, ZIP = "save-whatsapp-media.sh", "add-to-photos.sh", "zimsaved-helper.zip"
 failures = total = 0
 
