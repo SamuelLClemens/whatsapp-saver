@@ -7,7 +7,7 @@ the real screens: pick, password, list, save, done. Checks saved trees against t
 ZIP fallback by unpacking with Python's zipfile, the error states, and takes screenshots at 375 and 1440 px
 in light and dark. Needs both fixtures built first:
   python3 scripts/make_fixture.py && python3 scripts/make_fixture.py --encrypted
-Needs the stdlib CDP driver at ~/Library/Caches/nomadic-audit/cdp.py and the tool sandbox off (--no-sandbox).
+Needs the stdlib CDP driver tools/lib/cdp.py (in the repo) and the tool sandbox off (--no-sandbox).
 Screenshots go to ~/Library/Caches/nomadic-audit/shots-s4 (outside the repo). Exit code 0 only when all pass.
 """
 import hashlib
@@ -20,12 +20,12 @@ import time
 import zipfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path.home() / "Library" / "Caches" / "nomadic-audit"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 import cdp  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 HELPERS = (Path(__file__).resolve().parent / "page-helpers.js").read_text()
-SHOTS = Path.home() / "Library" / "Caches" / "nomadic-audit" / "shots-s4"
+SHOTS = cdp.CACHE_DIR / "shots-s4"
 PASSWORD = "fixture-test-password-not-real"  # the invented test value of the encrypted fixture
 WRONG = "not-the-password-either"           # invented
 

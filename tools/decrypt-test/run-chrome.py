@@ -4,7 +4,7 @@
 Serves the repo root on 127.0.0.1 (crypto.subtle needs a secure page), opens
 tools/decrypt-test/index.html and waits for the result. Needs both fixtures built first:
   python3 scripts/make_fixture.py && python3 scripts/make_fixture.py --encrypted
-Needs the stdlib CDP driver kept outside the repo at ~/Library/Caches/nomadic-audit/cdp.py, and
+Needs the stdlib CDP driver tools/lib/cdp.py (in the repo), and
 headless Chrome started with --no-sandbox (so the shell tool's sandbox must be off). Exit code 0
 only when every check passed.
 """
@@ -14,7 +14,7 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path.home() / "Library" / "Caches" / "nomadic-audit"))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "lib"))
 import cdp  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent.parent

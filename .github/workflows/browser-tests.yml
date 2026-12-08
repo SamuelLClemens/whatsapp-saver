@@ -1,0 +1,34 @@
+name: browser-tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      # Actions are pinned to full commit SHAs (same pins as guards.yml); tags can move.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Browser and tools in use
+        run: |
+          which google-chrome zsh sqlite3 python3
+          google-chrome --version
+      - name: Install zsh and sqlite3 (Ubuntu packages, for the helper route test)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq zsh sqlite3
+      # Every step below has always(): one failure never hides the others.
+      - name: Build the invented fixture backups
+        run: python3 scripts/make_fixture.py && python3 scripts/make_fixture.py --encrypted
+      - name: Web flow test (headless Chrome)
+        if: ${{ always() }}
+        run: python3 tools/flow-test/run-chrome.py
+      - name: Helper page and Route A test (headless Chrome)
+        if: ${{ always() }}
+        run: python3 tools/flow-test/run-helper.py
+      - name: Decrypt test in the browser (headless Chrome)
+        if: ${{ always() }}
+        run: python3 tools/decrypt-test/run-chrome.py
