@@ -186,6 +186,7 @@ export function render(root) {
   const wait = el('div');
   wait.hidden = true;
   const bar = document.createElement('progress');
+  bar.setAttribute('aria-label', 'Checking the password');
   const waitText = el('p');
   waitText.setAttribute('role', 'status');
   const ticker = el('p', null, 'hint');

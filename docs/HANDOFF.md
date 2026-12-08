@@ -1,4 +1,12 @@
-# Handoff: 2026-12-08 (ZS-NAME)
+# Handoff: 2026-12-08 (ZS-P7 accessibility)
+
+## Shipped (ZS-P7)
+- `tools/a11y-test/run-chrome.py`: measures names, tap targets (44 px), text contrast (WCAG AA), focus rings, heading order and a keyboard-only walk of the whole flow, on 10 states at 375 and 1440 px, light and dark. Runs in CI (`browser-tests.yml`). No axe or Lighthouse was added (nothing downloaded).
+- Fixes: helper "Read this script" links now 48 px tall and say they open in a new tab; progress bars named; copy boxes marked as groups.
+- Before: 204 of 218 checks (helper links 27.9 px tall; checkbox box 24 px, its 48 px row is the target; the keyboard walk could not be run until a test bug was fixed). After: 228 of 228. Lowest contrast 5.23 (need 4.5). Keyboard walk: 22 of 22 (home, folder, password, list, save, done; focus lands on each new heading).
+- Invented fixtures only. Real iPhone, Safari and VoiceOver checks are on the owner desk file.
+
+## Previous handoff (ZS-NAME)
 
 ## Shipped
 - ZS-NAME: the word "WhatsApp" is out of the tool's own names | branch `claude/zs-name-removal-2afb35`
