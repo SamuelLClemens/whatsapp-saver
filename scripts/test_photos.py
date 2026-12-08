@@ -149,8 +149,8 @@ def run_all(base):
     # 3. --test
     log = E.fresh_log(); r = E.run(saved, ["--test"], log)
     c = calls(log); sent = [f for x in c for f in x["files"]]
-    check("--test: exit 0, at most 5 files, all in one album named 'WhatsApp Saved (test)', no folder",
-          r.returncode == 0 and 0 < len(sent) <= 5 and {x["album"] for x in c} == {"WhatsApp Saved (test)"}
+    check("--test: exit 0, at most 5 files, all in one album named 'Zimsaved (test)', no folder",
+          r.returncode == 0 and 0 < len(sent) <= 5 and {x["album"] for x in c} == {"Zimsaved (test)"}
           and {x["folder"] for x in c} == {""}, (r.returncode, len(sent), r.stderr))
     check("--test: only photos and videos, each real", set(sent) <= media, set(sent) - media)
     check("--test writes no ledger", not (saved / ".wa-saver-ledger.txt").exists())
@@ -163,8 +163,23 @@ def run_all(base):
     c = calls(log); sent = [f for x in c for f in x["files"]]
     check("full: exit 0 and every photo and video sent exactly once across the batches",
           r.returncode == 0 and sorted(sent) == sorted(media) and len(sent) == len(set(sent)), (r.returncode, len(sent), len(media), r.stderr))
-    check("full: folder 'WhatsApp Saved', duplicate check on (skip false), at most 3 files per call",
-          {x["folder"] for x in c} == {"WhatsApp Saved"} and {x["skip"] for x in c} == {"false"} and max(len(x["files"]) for x in c) <= 3)
+    check("full: folder 'Zimsaved', duplicate check on (skip false), at most 3 files per call",
+          {x["folder"] for x in c} == {"Zimsaved"} and {x["skip"] for x in c} == {"false"} and max(len(x["files"]) for x in c) <= 3)
+    # 4b. a saved folder from an older version keeps its Photos folder name; the default folder follows the same rule
+    legacy = base / "legacy-home"; (legacy / "Pictures").mkdir(parents=True)
+    shutil.copytree(saved, legacy / "Pictures" / "WhatsApp Saved", symlinks=True, ignore=shutil.ignore_patterns(".wa-saver*"))
+    log = E.fresh_log(); e = E.env(log, WA_SAVER_TEST_ANSWER="yes", HOME=str(legacy))
+    r = subprocess.run([ZSH, str(SCRIPT), "--batch-size", "50"], capture_output=True, text=True, timeout=120, env=e,
+                       stdin=subprocess.DEVNULL, start_new_session=True)
+    c2 = calls(log)
+    check("older folder only: default folder is ~/Pictures/WhatsApp Saved and its Photos folder name is kept",
+          r.returncode == 0 and c2 and {x["folder"] for x in c2} == {"WhatsApp Saved"}, (r.returncode, r.stdout, r.stderr))
+    (legacy / "Pictures" / "Zimsaved").mkdir()
+    log = E.fresh_log(); e = E.env(log, WA_SAVER_TEST_ANSWER="yes", HOME=str(legacy))
+    r = subprocess.run([ZSH, str(SCRIPT)], capture_output=True, text=True, timeout=120, env=e, stdin=subprocess.DEVNULL, start_new_session=True)
+    check("both folders exist: the new default is used and finds no photos in it (exit 4); nothing is sent",
+          r.returncode == 4 and not calls(log), (r.returncode, r.stdout, r.stderr))
+
     albums = {x["album"] for x in c}
     check("full: albums equal the chat folders that hold photos or videos",
           albums == set(CHATS), (sorted(albums), CHATS))

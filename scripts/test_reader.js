@@ -4,7 +4,7 @@
 // Reads only fixture-out/ (invented chats). Never point it at a real backup.
 
 import { openSqlite, memorySource, SqliteError, WalError } from '../site/js/backup/sqlite-read.js';
-import { listWhatsAppMedia, proposeOutputNames, safeName, kindOf } from '../site/js/backup/whatsapp.js';
+import { listChatMedia, proposeOutputNames, safeName, kindOf } from '../site/js/backup/chat-media.js';
 import { readManifest } from '../site/js/backup/manifest.js';
 
 const isJsc = typeof read === 'function' && typeof process === 'undefined';
@@ -238,8 +238,8 @@ const W = expected.chatStorageWal;
   check('UTF-16 database throws a clear error', await throwsError(() => openSqlite(memorySource(utf16)), 'UTF-8'));
 }
 
-// ---- WhatsApp media list ----
-const result = await listWhatsAppMedia(getSource);
+// ---- chat media list ----
+const result = await listChatMedia(getSource);
 check('reader never asks for more than one page at a time', reads.maxLength <= 65536 && reads.calls > 100,
   'max ' + reads.maxLength + ', calls ' + reads.calls);
 check('items: count', result.items.length === expected.items.length, result.items.length + ' vs ' + expected.items.length);
@@ -281,7 +281,7 @@ check('kinds by extension', kindOf('a/b.JPG') === 'photo' && kindOf('x.opus') ==
 // ---- failure paths of the list ----
 {
   // the -wal is listed in the index but its file is not in the backup folder: a loud warning, never silence
-  const noWal = await listWhatsAppMedia(async (path) => (path === walEntry.backupPath ? null : backupSource(path)));
+  const noWal = await listChatMedia(async (path) => (path === walEntry.backupPath ? null : backupSource(path)));
   check('wal: a -wal that is listed but absent gives a warning', noWal.warnings.length === 1 && noWal.stats.wal === 'unreadable' &&
     /newest messages may be missing/.test(noWal.warnings[0]), JSON.stringify(noWal.warnings));
   check('wal: without the -wal the newest chat and name are missing, as the warning says',
@@ -291,11 +291,11 @@ check('kinds by extension', kindOf('a/b.JPG') === 'photo' && kindOf('x.opus') ==
   // a damaged -wal: the same warning, and the rest of the list still works
   const walBytes = readBytes('fixture-out/backup/' + walEntry.backupPath).slice();
   walBytes[0] ^= 0xff;
-  const bad = await listWhatsAppMedia(async (path) => (path === walEntry.backupPath ? memorySource(walBytes) : backupSource(path)));
+  const bad = await listChatMedia(async (path) => (path === walEntry.backupPath ? memorySource(walBytes) : backupSource(path)));
   check('wal: a damaged -wal gives a warning and the rest is listed', bad.warnings.length === 1 && bad.stats.wal === 'unreadable' &&
     bad.items.length === noWal.items.length, JSON.stringify(bad.warnings));
   // a -wal whose read fails (a lost file, a decrypt error) gives the same warning
-  const fails = await listWhatsAppMedia(async (path) => {
+  const fails = await listChatMedia(async (path) => {
     if (path === walEntry.backupPath) throw new Error('read failed');
     return backupSource(path);
   });
@@ -304,12 +304,12 @@ check('kinds by extension', kindOf('a/b.JPG') === 'photo' && kindOf('x.opus') ==
   // the database is in WAL mode but the index lists no -wal at all (left out of the backup, or removed
   // after a checkpoint: the reader cannot tell): a warning of its own
   const indexNoWal = readBytes('fixture-out/manifest-without-wal.db');
-  const absent = await listWhatsAppMedia(async (path) => (path === 'Manifest.db' ? memorySource(indexNoWal) : backupSource(path)));
+  const absent = await listChatMedia(async (path) => (path === 'Manifest.db' ? memorySource(indexNoWal) : backupSource(path)));
   check('wal: WAL mode with no -wal in the index gives a warning', absent.warnings.length === 1 && absent.stats.wal === 'absent' &&
     /lists no ChatStorage.sqlite-wal/.test(absent.warnings[0]), JSON.stringify([absent.stats.wal, absent.warnings]));
   check('wal: and the list is what the database file alone holds', !absent.items.some((i) => i.chatId === W.walChatId));
 }
-check('no Manifest.db gives a clear error', await throwsError(() => listWhatsAppMedia(async () => null), 'Manifest.db'));
+check('no Manifest.db gives a clear error', await throwsError(() => listChatMedia(async () => null), 'Manifest.db'));
 
 out(total - failures + ' of ' + total + ' checks passed');
 if (failures > 0) throw new Error(failures + ' check(s) failed');

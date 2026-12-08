@@ -14,7 +14,7 @@ Output (all inside fixture-out/):
   manifest-without-wal.db       Manifest.db without its ChatStorage.sqlite-wal row (a backup that left it out)
   expected.json                 the correct answer the reader must reproduce
 
-ChatStorage.sqlite is in WAL mode, like WhatsApp's, and its newest part lives only in its -wal file
+ChatStorage.sqlite is in WAL mode, like the chat app's, and its newest part lives only in its -wal file
 (slice ZS-P1, docs/wal.md): chat WAL_CHAT with its messages and media, and the name of chat RENAMED.
 The -wal is written by SQLite itself (not by code here), so it is an independent check of the reader.
 
@@ -504,7 +504,7 @@ def main(encrypted=False):
             "kind": kind, "backupPath": backup_path(sha1(WA + "-" + rel)), "size": len(data),
         })
 
-    # Other WhatsApp files that are not media, and decoys in other domains.
+    # Other chat-app files that are not media, and decoys in other domains.
     files.append((WA, "Message", 2, None))
     files.append((WA, "Message/Media", 2, None))
     files.append((WA, "Message/Profile/Photos/profile.jpg", 1, file_bytes("profile", 1)))
@@ -557,7 +557,7 @@ CREATE TABLE ZWAMEDIAITEM ( Z_PK INTEGER PRIMARY KEY, Z_ENT INTEGER, ZMESSAGE IN
     files.append((WA, "ChatStorage.sqlite-wal", 1, chat_files["-wal"]))
     files.append((WA, "ChatStorage.sqlite-shm", 1, chat_files["-shm"]))
     if encrypted:
-        # In the WhatsApp domain but outside Message/Media/, so it is not a media item.
+        # In the chat-app domain but outside Message/Media/, so it is not a media item.
         files.append((WA, "Message/large-test.bin", 1, large_bytes()))
 
     # Manifest.db
