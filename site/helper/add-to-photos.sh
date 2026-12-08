@@ -30,6 +30,7 @@ main() {
   local OUT='' TEST=0 DUP=0 BATCH=100
   local FOLDER_NAME='WhatsApp Saved' TEST_ALBUM='WhatsApp Saved (test)'
   local LEDGER_NAME='.wa-saver-ledger.txt'
+  umask 077                                     # anything written (the ledger) is owner-only
   typeset -g TMP='' LEDTMP=''                  # global: the exit trap runs after local variables are gone
 
   # The fixed AppleScript. Arguments: album name, folder name ("" = no folder), skip-duplicate-check
@@ -289,6 +290,8 @@ ASEOF
     return 0
   fi
 
+  local stale                                   # sweep this user's own folders left by a killed run (over an hour old)
+  for stale in "${TMPDIR:-/tmp}"/wa-photos.*(N/Umm+60); do rm -rf -- "$stale" 2>/dev/null; done
   TMP=$(mktemp -d "${TMPDIR:-/tmp}/wa-photos.XXXXXXXX" 2>/dev/null) || fail 1 'Could not make a temporary folder.'
   chmod 700 "$TMP" || fail 1 'Could not make a private temporary folder.'
 
