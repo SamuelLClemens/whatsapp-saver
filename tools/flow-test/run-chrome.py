@@ -242,7 +242,7 @@ def main():
     port = cdp.free_port()
     server = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1"], cwd=str(ROOT),
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    awake = subprocess.Popen(["caffeinate", "-d"])
+    awake = subprocess.Popen(["caffeinate", "-d"]) if shutil.which("caffeinate") else None  # macOS only
     run = Run(port)
     try:
         cdp.wait_http(run.base + "site/index.html")
@@ -440,7 +440,8 @@ def main():
         errs = [c for c in run.cons if c.startswith("exception")]
         check("console: no uncaught exception", not errs, errs[:3])
         run.stop()
-        awake.terminate()
+        if awake:
+            awake.terminate()
         server.terminate()
     print("%d of %d checks passed" % (total - failures, total))
     return 0 if failures == 0 else 3
