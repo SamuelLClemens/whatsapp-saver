@@ -6,7 +6,10 @@
 #  - It only reads the backup. Manifest.db is opened read-only and immutable, so SQLite creates no
 #    -wal or -shm file next to it. Nothing in the backup folder is written, moved or deleted.
 #  - It makes no network call of any kind and uses only tools that ship with macOS.
-#  - The chat database is copied into a private temporary folder, which is removed on every exit.
+#  - The chat database is copied into a private temporary folder (mode 700, a new name each run),
+#    which is removed on success, on failure and on Ctrl-C. A folder left behind by a run that was
+#    killed outright is swept at the next start (only the user's own, only when over an hour old).
+#  - Everything it writes is owner-only: folders 700, files 600 (umask 077 and an explicit chmod).
 #  - Data from the backup is never run as code and never pasted into SQL. Names are cleaned in SQL.
 #  - Nothing is read from standard input (this script may itself arrive on standard input).
 #  - The whole body is inside main, called on the last line, so a cut-off download runs nothing.
@@ -17,6 +20,7 @@ main() {
 
   local WA_DOMAIN='AppDomainGroup-group.net.whatsapp.WhatsApp.shared'
   local BACKUP='' OUT='' DRY=0 OPEN=1
+  umask 077                                     # new folders 700, new files 600
   typeset -g TMP='' CURPART=''                 # global: the exit trap runs after local variables are gone
   local RS=$'\x1e' US=$'\x1f'
 
@@ -125,6 +129,10 @@ main() {
   fi
 
   # ---- stage the chat database in a private folder ------------------------------------------
+  # Sweep what an earlier run left if it was killed with SIGKILL or lost power: only this user's own
+  # real folders (never a link), named wa-saver.*, untouched for over an hour (a live run is younger).
+  local stale
+  for stale in "${TMPDIR:-/tmp}"/wa-saver.*(N/Umm+60); do rm -rf -- "$stale" 2>/dev/null; done
   TMP=$(mktemp -d "${TMPDIR:-/tmp}/wa-saver.XXXXXXXX" 2>/dev/null) || fail 1 'Could not make a temporary folder.'
   chmod 700 "$TMP" || fail 1 'Could not make a private temporary folder.'
 
@@ -333,7 +341,7 @@ CREATE TABLE meta AS SELECT
           made["$d"]=1
           CURPART=$d/.wa-saver.$$.part
           if cp -- "$src" "$CURPART" 2>/dev/null </dev/null; then
-            chmod 644 "$CURPART" 2>/dev/null
+            chmod 600 "$CURPART" 2>/dev/null
             [[ -n $A_TCH[i] ]] && touch -t "$A_TCH[i]" "$CURPART" 2>/dev/null
             if [[ ! -e $cand && ! -L $cand ]] && mv -- "$CURPART" "$cand" 2>/dev/null && [[ ! -e $CURPART ]]; then
               (( ++copied )); (( bytes += sz ))

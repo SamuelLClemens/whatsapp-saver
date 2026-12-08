@@ -351,6 +351,35 @@ def run_all(sandbox, has_plutil):
     check("Ctrl-C: helper stops with 130 and removes the private folder, output folder not created",
           rc == 130 and leftovers(ctmp) == [] and not (sandbox / "out11").exists(), (rc, leftovers(ctmp)))
 
+    # 11b. owner-only permissions, and the sweep of stale private folders (ZS-P3)
+    stmp = sandbox / "stmp"; stmp.mkdir()
+    old_d = stmp / "wa-saver.OLDOLD01"; old_d.mkdir(); (old_d / "ChatStorage.sqlite").write_bytes(b"x")
+    new_d = stmp / "wa-saver.NEWNEW01"; new_d.mkdir()
+    keep_f = stmp / "wa-saver.FILE0001"; keep_f.write_bytes(b"x")
+    target = sandbox / "sweep-target"; target.mkdir(); (target / "keep.txt").write_bytes(b"x")
+    link = stmp / "wa-saver.LINK0001"; link.symlink_to(target)
+    t_old = time.time() - 3 * 3600
+    os.utime(old_d, (t_old, t_old)); os.utime(keep_f, (t_old, t_old)); os.utime(target, (t_old, t_old))
+    out11b = sandbox / "out11b"
+    r = run(["--backup", str(backup), "--out", str(out11b), "--no-open"], home, stmp)
+    check("sweep: a stale private folder (over an hour old) is removed at start", r.returncode == 0 and not old_d.exists(),
+          r.stdout + r.stderr)
+    check("sweep: a recent folder, a plain file and a link are left alone",
+          new_d.exists() and keep_f.exists() and link.is_symlink() and (target / "keep.txt").exists())
+    check("sweep: this run's own folder is gone after success",
+          leftovers(stmp) == ["wa-saver.FILE0001", "wa-saver.LINK0001", "wa-saver.NEWNEW01"], leftovers(stmp))
+    files = [q for q in out11b.rglob("*") if q.is_file()]
+    dirs = [out11b] + [q for q in out11b.rglob("*") if q.is_dir()]
+    fm = sorted({oct(q.stat().st_mode & 0o777) for q in files}); dm = sorted({oct(q.stat().st_mode & 0o777) for q in dirs})
+    check("permissions: every saved file is 600 and every folder 700 (owner only)",
+          files and fm == ["0o600"] and dm == ["0o700"], (fm, dm, len(files)))
+    check("permissions: no stray .part file is left", not list(out11b.rglob(".wa-saver.*.part")))
+    # a failed run (bad output path) also leaves no private folder behind
+    ftmp = sandbox / "ftmp"; ftmp.mkdir()
+    blocker = sandbox / "blocker"; blocker.write_bytes(b"x")
+    r = run(["--backup", str(backup), "--out", str(blocker), "--no-open"], home, ftmp)
+    check("failure: a failed run leaves no private folder", r.returncode != 0 and leftovers(ftmp) == [], (r.returncode, leftovers(ftmp)))
+
     # 12. the wrapper passes arguments to the script from its own folder
     r = subprocess.run([ZSH, str(WRAPPER), "--help"], capture_output=True, text=True, timeout=60,
                        env=env_for(home, tmpd), stdin=subprocess.DEVNULL)

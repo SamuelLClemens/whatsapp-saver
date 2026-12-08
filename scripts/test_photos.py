@@ -180,6 +180,7 @@ def run_all(base):
     lines = ledger.read_text(encoding="utf-8").splitlines() if ledger.exists() else []
     check("ledger: one line per imported file (relative path, tab, size), name starts with .wa-saver-",
           len(lines) == len(media) and all(len(l.split("\t")) == 2 and l.split("\t")[1].isdigit() for l in lines), len(lines))
+    check("ledger: owner-only (mode 600)", ledger.exists() and oct(ledger.stat().st_mode & 0o777) == "0o600")
     check("no temporary ledger or private folder left behind",
           not list(saved.glob(".wa-saver-*.part")) and leftovers(E.tmp) == [])
     # AppleScript source byte-identical across runs with hostile and benign names

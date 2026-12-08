@@ -1,14 +1,14 @@
 {
  "add-to-photos.sh": {
-  "bytes": 14873,
-  "sha256": "4f1eb0afb00c0e9697a4de248d37c7e2c12443856b086c0cdfba73053234dc2e"
+  "bytes": 15183,
+  "sha256": "8adaa2534c8569e843d3d08a8270812955a64227070057db2abe5548989650df"
  },
  "save-whatsapp-media.sh": {
-  "bytes": 18044,
-  "sha256": "27851f774439425a26078f54de9cb3854bf8d4e611548ae4ba8a2ff6fa355fc1"
+  "bytes": 18735,
+  "sha256": "ab399c46baf520c87cd37b0e59acbc7231a6946a01364f90db940027c2c3bcc5"
  },
  "zimsaved-helper.zip": {
-  "bytes": 34499,
-  "sha256": "03291e9afdfcd2f5a001bc22dc1bac715569a4ca1100182e28c021184d39051a"
+  "bytes": 35500,
+  "sha256": "1f52a130506ae3e2c0ba02812cba090d4ff5c219b60b5334ec04bd5dd273c6fc"
  }
 }
