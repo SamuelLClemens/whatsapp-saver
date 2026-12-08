@@ -155,6 +155,9 @@ no first-hand test. None of these ship as a claim before slice S2 measures them.
   in a browser and in Terminal?
 - U5 What does `ZMEDIALOCALPATH` look like on current WhatsApp, and does the database ship
   with a `-wal` file?
+  Slice ZS-P1 (2026-12-08, audit finding F1): the web reader now replays `ChatStorage.sqlite-wal`
+  and shows a warning when it is listed but missing or damaged (`docs/wal.md`). Whether a real
+  backup holds the file, and how much is in it, is still open.
 - U6 How long does a browser take to list the folder (the count from U2)?
 - U7 Does the built-in `/usr/bin/sqlite3` read `Manifest.db`? If yes, the helper needs no Python.
 - U8 Does WhatsApp's own "end-to-end encrypted backup" setting change what a Finder backup holds?
@@ -292,3 +295,6 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
   Apple programme, which the owner declined on 2026-12-04 (D8). Reopen only if that changes.
 - B5 Link with the ZimPost Phone Checkup: "WhatsApp is filling your storage" leads here.
 - B6 Save straight to the phone only (owner's "computer or phone or both"): needs S7 first.
+- B7 Mac helper: say so when `ChatStorage.sqlite` is in WAL mode and its `-wal` is missing or
+  damaged, as the web page does since ZS-P1 (`docs/wal.md`). Today the helper copies the `-wal`
+  when it is there and carries on quietly when it is not.

@@ -6,9 +6,14 @@
 //
 // Supported: file header and page size, sqlite_schema lookup, table b-tree interior and leaf
 // pages, all record serial types, UTF-8 text, overflow pages, an async row iterator.
-// The WAL flag is exposed (db.walMode); a WAL file is NOT replayed.
+// The WAL flag is exposed (db.walMode). Pass the "-wal" file as options.wal and its committed
+// pages are read in place of the database's (sqlite-wal.js, docs/wal.md).
 // Anything else (UTF-16 text, WITHOUT ROWID tables, virtual tables, a truncated file) throws
 // a SqliteError with a clear message.
+
+import { readWal, WalError } from './sqlite-wal.js';
+
+export { WalError };
 
 export class SqliteError extends Error {
   constructor(message) {
@@ -159,7 +164,9 @@ class Database {
     this.usable = header.pageSize - header.reserved;
     this.pageCount = header.pageCount;
     this.walMode = header.walMode;
-    this.stats = { pagesRead: 0, interiorPages: 0, overflowPages: 0, maxDepth: 0 };
+    this.wal = header.wal; // { source, frames } when committed pages come from a WAL, else null
+    this.walStats = header.walStats; // counts from the WAL scan, or null when no WAL was given
+    this.stats = { pagesRead: 0, interiorPages: 0, overflowPages: 0, maxDepth: 0, walPagesRead: 0 };
     this._cache = new Map();
     this._schema = null;
   }
@@ -170,9 +177,13 @@ class Database {
     }
     const hit = this._cache.get(n);
     if (hit) return hit;
-    const buf = await this.source.read((n - 1) * this.pageSize, this.pageSize);
+    const at = this.wal ? this.wal.frames.get(n) : undefined;
+    const buf = at === undefined
+      ? await this.source.read((n - 1) * this.pageSize, this.pageSize)
+      : await this.wal.source.read(at, this.pageSize);
     if (buf.length !== this.pageSize) throw new SqliteError('short read on page ' + n + ': the file is truncated');
     this.stats.pagesRead++;
+    if (at !== undefined) this.stats.walPagesRead++;
     if (this._cache.size >= PAGE_CACHE_LIMIT) this._cache.delete(this._cache.keys().next().value);
     this._cache.set(n, buf);
     return buf;
@@ -307,13 +318,8 @@ function decodeRecord(buf, wanted) {
   return wanted.map((i) => (i < types.length ? decodeValue(buf, offsets[i], types[i]) : null));
 }
 
-/** Open a SQLite file from a byte source. Throws SqliteError on anything unsupported. */
-export async function openSqlite(source) {
-  if (!source || typeof source.read !== 'function' || typeof source.size !== 'number') {
-    throw new SqliteError('a byte source { size, read } is required');
-  }
-  if (source.size < 512) throw new SqliteError('not a SQLite database: the file is too small');
-  const head = await source.read(0, 100);
+/** Check the 100-byte file header; returns { head, dv, pageSize }. */
+function parseHeader(head) {
   if (head.length < 100) throw new SqliteError('short read on the file header');
   let magic = '';
   for (let i = 0; i < 16; i++) magic += String.fromCharCode(head[i]);
@@ -324,14 +330,58 @@ export async function openSqlite(source) {
   if (pageSize < 512 || (pageSize & (pageSize - 1)) !== 0) throw new SqliteError('bad page size ' + pageSize);
   const enc = dv.getUint32(56, false);
   if (enc !== 0 && enc !== 1) throw new SqliteError('only UTF-8 databases are supported (text encoding ' + enc + ')');
-  const bySize = Math.floor(source.size / pageSize);
-  let pageCount = dv.getUint32(28, false);
-  if (pageCount === 0 || dv.getUint32(24, false) !== dv.getUint32(92, false)) pageCount = bySize;
-  if (pageCount > bySize) throw new SqliteError('the file is truncated: header says ' + pageCount + ' pages, found ' + bySize);
+  return { head, dv, pageSize };
+}
+
+/**
+ * Open a SQLite file from a byte source. Throws SqliteError on anything unsupported.
+ * options.wal: a byte source over the database's "-wal" file. Its committed pages are then read in
+ * place of the file's, as SQLite does. A WAL that cannot be read throws a WalError (the caller
+ * decides whether to open the file alone and warn); a WAL with nothing committed changes nothing.
+ */
+export async function openSqlite(source, options = {}) {
+  if (!source || typeof source.read !== 'function' || typeof source.size !== 'number') {
+    throw new SqliteError('a byte source { size, read } is required');
+  }
+  let wal = null;
+  let walStats = null;
+  if (options.wal) {
+    const index = await readWal(options.wal);
+    walStats = index.stats;
+    if (index.dbSize > 0) wal = { source: options.wal, frames: index.frames, pageSize: index.pageSize, dbSize: index.dbSize };
+  }
+  const page1 = wal ? wal.frames.get(1) : undefined;
+  // The file's own header is checked whenever the file is not empty, even when the WAL holds a newer
+  // page 1: a damaged file is reported, not hidden behind its WAL (stricter than SQLite).
+  let own = null;
+  if (source.size > 0 || page1 === undefined) {
+    if (source.size < 512) throw new SqliteError('not a SQLite database: the file is too small');
+    own = parseHeader(await source.read(0, 100));
+    if (wal && own.pageSize !== wal.pageSize) {
+      throw new WalError('the WAL page size (' + wal.pageSize + ') differs from the database (' + own.pageSize + ')');
+    }
+  }
+  const { head, dv, pageSize } = page1 === undefined ? own : parseHeader(await wal.source.read(page1, 100));
+  let pageCount;
+  if (wal) {
+    if (wal.pageSize !== pageSize) {
+      throw new WalError('the WAL page size (' + wal.pageSize + ') differs from the database (' + pageSize + ')');
+    }
+    // The last commit says how big the database is. Pages the WAL does not hold come from the file;
+    // a page beyond the end of the file is reported as truncated when it is read.
+    pageCount = wal.dbSize;
+  } else {
+    const bySize = Math.floor(source.size / pageSize);
+    pageCount = dv.getUint32(28, false);
+    if (pageCount === 0 || dv.getUint32(24, false) !== dv.getUint32(92, false)) pageCount = bySize;
+    if (pageCount > bySize) throw new SqliteError('the file is truncated: header says ' + pageCount + ' pages, found ' + bySize);
+  }
   return new Database(source, {
     pageSize,
     reserved: head[20],
     pageCount,
     walMode: head[18] === 2 || head[19] === 2,
+    wal,
+    walStats,
   });
 }

@@ -1,5 +1,5 @@
 {
- "version": "88da9c09a5",
+ "version": "059f8434b2",
  "files": {
   "index.html": "734e8d46724d",
   "sw.js": "93ce00ac74bd",
@@ -10,8 +10,9 @@
   "js/backup/decrypt.js": "a040dadd4069",
   "js/backup/keybag.js": "c0096889b87b",
   "js/backup/manifest.js": "c87e867ba5c5",
-  "js/backup/sqlite-read.js": "d99431846dd6",
-  "js/backup/whatsapp.js": "37118224319b",
+  "js/backup/sqlite-read.js": "bf071a04bb3a",
+  "js/backup/sqlite-wal.js": "3aaeda61d408",
+  "js/backup/whatsapp.js": "c7ddfc4941af",
   "js/lib/dom.js": "0c55f072526b",
   "js/lib/save.js": "623d3e72e4b7",
   "js/lib/session.js": "d6bf9083dff3",
@@ -22,7 +23,7 @@
   "js/screens/home.js": "45fe6ebcee93",
   "js/screens/notfound.js": "48d431dafca0",
   "js/screens/pick.js": "fd83f42a3450",
-  "js/screens/progress.js": "d8435a77f9c8",
+  "js/screens/progress.js": "922ddb7f3428",
   "manifest.webmanifest": "05dd2280380a",
   "icons/icon.svg": "050eebbdfd7a"
  }
