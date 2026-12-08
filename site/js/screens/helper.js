@@ -15,6 +15,7 @@ function commandBox(id, line, label) {
   const box = el('code', line, 'codebox');
   box.id = id;
   box.tabIndex = 0;
+  box.setAttribute('role', 'group');
   box.setAttribute('aria-label', label);
   const copy = button('Copy', 'secondary copy');
   copy.id = id + '-copy';
@@ -51,7 +52,7 @@ function hashRow(name, what, sums, readable) {
   const size = el('span', null, 'hint');
   row.append(size);
   if (readable) {
-    const a = el('a', 'Read this script in your browser');
+    const a = el('a', 'Read this script in your browser (opens in a new tab)');
     a.href = url(name);
     a.target = '_blank';
     a.rel = 'noopener';

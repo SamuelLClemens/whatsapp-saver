@@ -1,9 +1,9 @@
 {
- "version": "d9f953c0fe",
+ "version": "f4cf3e7d2c",
  "files": {
   "index.html": "7e08cb0c4e05",
   "sw.js": "b57580de0b89",
-  "css/app.css": "9c55046efa22",
+  "css/app.css": "0e2eb2fb1060",
   "css/tokens.css": "d6e5acf1adfe",
   "js/app.js": "2187dafa422f",
   "js/backup/bplist.js": "a507c1328f77",
@@ -19,11 +19,11 @@
   "js/lib/update.js": "716031daf1c3",
   "js/screens/done.js": "fa67a87748e8",
   "js/screens/guide.js": "8566d1360b2e",
-  "js/screens/helper.js": "cdd8d39d332f",
+  "js/screens/helper.js": "1646aa287b3c",
   "js/screens/home.js": "0458af5af6ac",
   "js/screens/notfound.js": "48d431dafca0",
-  "js/screens/pick.js": "fd83f42a3450",
-  "js/screens/progress.js": "5b5ea9a6e131",
+  "js/screens/pick.js": "0a51f12dbc56",
+  "js/screens/progress.js": "f3e95c5c9bf9",
   "manifest.webmanifest": "98d6a240c6a3",
   "icons/icon.svg": "050eebbdfd7a"
  }
