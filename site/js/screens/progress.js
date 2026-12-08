@@ -32,6 +32,7 @@ export function render(root) {
   root.append(el('h1', 'Looking for your media'));
   const wait = el('div');
   const bar = document.createElement('progress');
+  bar.setAttribute('aria-label', 'Reading the backup');
   const text = el('p', 'Reading the list of files in the backup. A big backup can take a few minutes.');
   text.setAttribute('role', 'status');
   wait.append(bar, text);
@@ -184,6 +185,7 @@ async function run(root, writer, sel, items, names) {
   root.replaceChildren();
   root.append(el('h1', 'Saving your files'));
   const bar = document.createElement('progress');
+  bar.setAttribute('aria-label', 'Files saved');
   bar.max = sel.idx.length;
   bar.value = 0;
   const live = el('p');

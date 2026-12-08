@@ -34,6 +34,9 @@ jobs:
       - name: Helper page and Route A test (headless Chrome)
         if: ${{ always() }}
         run: python3 tools/flow-test/run-helper.py
+      - name: Accessibility test (names, tap targets, contrast, focus, keyboard walk)
+        if: ${{ always() }}
+        run: python3 tools/a11y-test/run-chrome.py
       - name: Decrypt test in the browser (headless Chrome)
         if: ${{ always() }}
         run: python3 tools/decrypt-test/run-chrome.py
