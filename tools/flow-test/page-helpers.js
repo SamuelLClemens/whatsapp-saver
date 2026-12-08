@@ -60,6 +60,17 @@
       return files.length;
     },
     async makeDir(name) { await (await navigator.storage.getDirectory()).getDirectoryHandle(name, { create: true }); return true; },
+    /** A file of `size` bytes, all with value `byte`, at `path` in an OPFS folder (a same-size file with other content). */
+    async writeFill(dir, path, size, byte) {
+      const root = await navigator.storage.getDirectory();
+      let d = await root.getDirectoryHandle(dir, { create: true });
+      const parts = path.split('/');
+      const name = parts.pop();
+      for (const p of parts) d = await d.getDirectoryHandle(p, { create: true });
+      const w = await (await d.getFileHandle(name, { create: true })).createWritable();
+      await w.write(new Uint8Array(size).fill(byte));
+      await w.close();
+    },
     async writeFile(dir, path, text) {
       const root = await navigator.storage.getDirectory();
       let d = await root.getDirectoryHandle(dir, { create: true });
@@ -70,13 +81,22 @@
       await w.write(text);
       await w.close();
     },
-    /** { "Chat/2026-11/file.jpg": "<sha256>:<size>" } for every file under an OPFS folder. */
+    /** The verified-copy report in the root of an OPFS folder, as text (null when there is none). */
+    async report(name) {
+      const root = await navigator.storage.getDirectory();
+      try {
+        const f = await (await (await root.getDirectoryHandle(name)).getFileHandle('Zimsaved copy report.csv')).getFile();
+        return await f.text();
+      } catch (_) { return null; }
+    },
+    /** { "Chat/2026-11/file.jpg": "<sha256>:<size>" } for every media file under an OPFS folder (not the report). */
     async tree(name) {
       const root = await navigator.storage.getDirectory();
       const out = {};
       async function walk(h, prefix) {
         for await (const [n, e] of h.entries()) {
           if (e.kind === 'file') {
+            if (prefix === '' && n === 'Zimsaved copy report.csv') continue;
             const f = await e.getFile();
             out[prefix + n] = hex(await crypto.subtle.digest('SHA-256', await f.arrayBuffer())) + ':' + f.size;
           } else await walk(e, prefix + n + '/');

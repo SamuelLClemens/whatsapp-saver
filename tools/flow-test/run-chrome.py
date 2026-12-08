@@ -196,6 +196,18 @@ def stat(run, id_):
     return run.text("#" + id_)
 
 
+def report_for(tree):
+    """Reference for the verified-copy report, written independently of site/js/lib/report.js: path,bytes,sha256
+    sorted by the UTF-8 bytes of the path (same format as the helper's report and scripts/test_verify.js)."""
+    def field(p):
+        return '"' + p.replace('"', '""') + '"' if any(c in p for c in ',"\r\n') else p
+    lines = ["path,bytes,sha256"]
+    for p in sorted(tree, key=lambda k: k.encode("utf-8")):
+        sha_, size = tree[p].split(":")
+        lines.append("%s,%s,%s" % (field(p), size, sha_))
+    return "\n".join(lines) + "\n"
+
+
 def num(s):
     return int(str(s).split()[0].replace(",", ""))
 
@@ -223,6 +235,12 @@ def flow_folder(run, label, inn, out, exp_tree, password=None, expect_saved=None
     check(label + ": the saved tree has exactly the expected names and SHA-256", got == exp_tree,
           "extra %s missing %s differ %s" % (len(set(got) - set(exp_tree)), len(set(exp_tree) - set(got)),
                                               len([k for k in got if k in exp_tree and got[k] != exp_tree[k]])))
+    rep = json.loads(run.c.value("__t.report(%s).then(JSON.stringify)" % json.dumps(out), wait=True))
+    check(label + ": the verified-copy report holds every file with its size and SHA-256 (reference computed from the originals)",
+          rep == report_for(exp_tree), (rep or "none")[:200])
+    note = run.text("#copy-check") or ""
+    check(label + ": the done screen says every copy was read again and matches the backup",
+          "Every one matches" in note and ("Every one of the %d files" % total_files) in note, note[:200])
     return got
 
 
@@ -281,6 +299,32 @@ def main():
         other = some[:some.rindex(".")] + " (2)" + some[some.rindex("."):]
         check("existing different file is kept as it was", t.get(some, "").endswith(":4"), t.get(some))
         check("the new copy gets ' (2)' with the right bytes", t.get(other) == tree_plain[some], t.get(other))
+
+        # 2c a same-size file with other content is skipped by the writer; the check must catch it
+        some_size = int(tree_plain[some].split(":")[1])
+        run.c.value("__t.writeFill('out-d', %s, %d, 65)" % (json.dumps(some), some_size), wait=True)
+        pick_plain_folder(run, "in-plain", "out-d")
+        reach_progress(run)
+        tick_all(run)
+        save_and_wait(run)
+        td = run.tree("out-d")
+        bad_hash = hashlib.sha256(bytes([65]) * some_size).hexdigest() + ":" + str(some_size)
+        check("same-size different file: kept as it was (never overwritten)", td.get(some) == bad_hash, td.get(some))
+        note = run.text("#copy-check") or ""
+        check("same-size different file: the done screen says one file does not match and the copies are not proven",
+              "1 file does not match the backup (1 different, 0 that could not be read)" in note and "not proven" in note and "Every one matches" not in note, note[:300])
+        rep = json.loads(run.c.value("__t.report('out-d').then(JSON.stringify)", wait=True))
+        rest = {k: v for k, v in tree_plain.items() if k != some}
+        check("same-size different file: the report lists every other file and leaves this one out", rep == report_for(rest), (rep or "none")[:200])
+
+        # 2d a run with a kind left unticked says what the check does not cover
+        pick_plain_folder(run, "in-plain", "out-f")
+        reach_progress(run)
+        some_kind = run.c.value("(() => { const b = document.querySelector('.kinds input[data-kind=audio]'); b.checked = false; b.dispatchEvent(new Event('change')); return true; })()")
+        save_and_wait(run)
+        note = run.text("#copy-check") or ""
+        check("a kind left unticked: the done screen says those files are not covered by the check",
+              "not saved in this run because their kind was not ticked" in note, note[:300])
 
         # 3 encrypted: wrong password then right password
         pick_plain_folder(run, "in-enc", "out-b")

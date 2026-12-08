@@ -1,3 +1,13 @@
+# Handoff: 2026-12-09 (ZS-DEL1 verified-copy report)
+
+## Shipped (ZS-DEL1)
+- Both routes read every copy again, hash it and the backup source with SHA-256, and write `Zimsaved copy report.csv` (`path,bytes,sha256`, sorted by path bytes) with the proven files only. Web: `site/js/lib/sha256.js`, `report.js`, done-screen card `#copy-check`. Helper: pass after every run, plus `--verify` (check only). Exit 1 when anything is not proven. No phone contact, no deletion.
+- Limits: the ZIP route cannot be checked (said on screen). Unticked kinds are called out. Route lists match except the known `?` and `"` fold and numbering order.
+- Verified (invented fixtures): `test_verify.js` 21/21 (jsc), `test_helper.py` 67/67, web flow 78/78, Route A 24/24, a11y 228/228, build_helper 22/22, photos 50/50, `check.py` 10/10. Not run: Node-only tests (CI), screenshots of the new card at 375 px, real backup.
+
+## Next
+- ZS-DEL2 (needs owner OK on texts, SEEN claims re-read, counsel on wording). Gate: check card says every copy matches, or helper exits 0 with "Every copy was read again".
+
 # Handoff: 2026-12-08 (ZS-P7 accessibility)
 
 ## Shipped (ZS-P7)

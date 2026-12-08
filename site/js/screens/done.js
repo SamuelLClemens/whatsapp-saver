@@ -1,6 +1,7 @@
 // Done screen: what was saved, skipped and failed, where the files are, what to do next.
 import { el, list, linkButton, plural, fmtBytes, OTHERS_NOTE, LOCAL_NOTE } from '../lib/dom.js';
 import { session, clearBackup } from '../lib/session.js';
+import { REPORT_NAME } from '../lib/report.js';
 
 const WHY = {
   damaged: 'the stored file is damaged or incomplete',
@@ -42,6 +43,32 @@ export function render(root) {
     card.append(list('ul', reasons.map((k) => plural(r.reasons[k], 'file', 'files') + ': ' + (WHY[k] || WHY.other))));
   }
   root.append(card);
+
+  const v = r.verify;
+  if (v || (!stopped && r.kind === 'zip' && r.parts)) {
+    const chk = el('section', null, 'card');
+    chk.id = 'copy-check';
+    chk.append(el('h2', 'Check of the copies'));
+    if (!v) {
+      chk.append(el('p', 'This page cannot read ZIP files back, so the copies were not checked. To have every copy checked, use a browser that can save into a folder (Chrome or Edge) or the Mac helper.'));
+    } else if (v.stopped) {
+      chk.append(el('p', 'The check was stopped before it finished, so these copies are not proven.'));
+    } else if (v.checked > 0 && v.ok === v.checked && r.failed === 0) {
+      chk.append(el('p', 'Every one of the ' + plural(v.ok, 'file', 'files') + ' saved in this run was read again from the folder and compared with the backup. Every one matches, byte for byte.'));
+    } else {
+      const bad = v.checked - v.ok;
+      const m = el('p');
+      m.setAttribute('role', 'alert');
+      const parts = [];
+      if (bad) parts.push(plural(bad, 'file does', 'files do') + ' not match the backup (' + v.mismatched + ' different, ' + v.unreadable + ' that could not be read)');
+      if (r.failed) parts.push(plural(r.failed, 'file', 'files') + ' could not be saved');
+      m.textContent = parts.join(', and ') + '. These copies are not proven, so do not rely on them. Run the tool again and save into a new, empty folder.';
+      chk.append(m);
+    }
+    if (v && v.notIncluded > 0) chk.append(el('p', plural(v.notIncluded, 'file in the backup was', 'files in the backup were') + ' not saved in this run because their kind was not ticked, so ' + (v.notIncluded === 1 ? 'it is' : 'they are') + ' not covered by this check.'));
+    if (v && v.reportWritten) chk.append(el('p', 'The list of checked files, with their sizes and SHA-256 fingerprints, is in the folder as "' + REPORT_NAME + '".'));
+    root.append(chk);
+  }
 
   const where = el('section', null, 'card');
   where.append(el('h2', 'Where the files are'));

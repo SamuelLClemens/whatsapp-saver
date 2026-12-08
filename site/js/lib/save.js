@@ -2,7 +2,8 @@
 // writing it where the person chose; nothing is logged, stored or sent.
 //
 //   writer.kind                      'folder' or 'zip'
-//   await writer.add(name, source, { signal, date })  -> { status: 'saved' | 'skipped' }
+//   await writer.add(name, source, { signal, date })  -> { status: 'saved' | 'skipped', path? }
+//                                    (the folder writer says the path it used, which may end in " (2)")
 //   await writer.finish()            -> { kind, folderName } or { kind, parts }
 //   writer.abort()                   drop anything not yet delivered
 //
@@ -32,7 +33,7 @@ function check(signal) {
 }
 
 /** The bytes of a source in pieces; uses stream() when the source has one (decrypting sources). */
-async function* pieces(source, signal) {
+export async function* pieces(source, signal) {
   if (typeof source.stream === 'function') {
     for await (const c of source.stream(CHUNK)) {
       check(signal);
@@ -83,6 +84,7 @@ export function createFolderWriter(root) {
   }
   return {
     kind: 'folder',
+    root,
     async add(name, source, opts = {}) {
       const { signal } = opts;
       check(signal);
@@ -101,7 +103,7 @@ export function createFolderWriter(root) {
         let handle = existing;
         if (existing) {
           const size = (await existing.getFile()).size;
-          if (size === source.size) return { status: 'skipped' };
+          if (size === source.size) return { status: 'skipped', path: parts.concat(candidate).join('/') };
           if (size !== 0) continue; // somebody else's file: leave it, try the next name
         } else {
           handle = await dir.getFileHandle(candidate, { create: true });
@@ -116,7 +118,7 @@ export function createFolderWriter(root) {
           try { await dir.removeEntry(candidate); } catch (_) { /* nothing to remove */ }
           throw e;
         }
-        return { status: 'saved' };
+        return { status: 'saved', path: parts.concat(candidate).join('/') };
       }
     },
     async finish() {
