@@ -301,6 +301,8 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
 - Notice texts for the owner to read: `reports/week-2026-12-08/legal-interview/zs-notice-texts-plain.md`.
 
 ## Backlog (an entry leaves only when shipped or dropped by the owner in words)
+- Audit loop 2026-12-09: score, plan to raise every category and ideas harvested from sessions are in
+  `docs/AUDIT-2026-12-09.md` and `docs/IDEAS.md` (I1 to I18). Slice ids there start with `ZS-`.
 - B1 Chat text export (owner, 2026-12-04: "chats can too but that is less the purpose").
 - B2 Windows: backup folders and a guide. B3 Android: a guide for the plain media folder.
 - B4 A signed and notarized Mac app in place of the `.command` file. Parked: it needs the paid
