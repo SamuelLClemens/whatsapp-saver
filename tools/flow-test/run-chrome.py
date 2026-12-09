@@ -218,7 +218,10 @@ def flow_folder(run, label, inn, out, exp_tree, password=None, expect_saved=None
         check(label + ": the password box appears", run.until("__t.visible('#password-box')", 20))
         check(label + ": the password field is type=password, autocomplete=off",
               run.c.value("(() => { const i = document.getElementById('backup-password'); return i.type === 'password' && i.autocomplete === 'off'; })()") is True)
-        run.c.value("(() => { const i = document.getElementById('backup-password'); i.value = %s; document.getElementById('unlock').click(); })()" % json.dumps(password))
+        check(label + ": the page says the password is not stored",
+              run.c.value("document.getElementById('password-box').innerText.includes('It is not stored')") is True)
+        after = run.c.value("(() => { const i = document.getElementById('backup-password'); i.value = %s; document.getElementById('unlock').click(); return i.value; })()" % json.dumps(password))
+        check(label + ": the password field is empty right after submit", after == "")
     ok = reach_progress(run)
     check(label + ": the list screen is reached", ok, run.hash())
     if not ok:
