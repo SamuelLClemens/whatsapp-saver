@@ -47,7 +47,7 @@ main() {
   cleanup() {
     [[ -n $CURPART ]] && rm -f -- "$CURPART" 2>/dev/null
     CURPART=''
-    if [[ -n $TMP && $TMP == */wa-saver.* && -d $TMP ]]; then rm -rf -- "$TMP" 2>/dev/null; fi
+    if [[ -n $TMP && ( $TMP == */zimsaved-work.* || $TMP == */wa-saver.* ) && -d $TMP ]]; then rm -rf -- "$TMP" 2>/dev/null; fi
     TMP=''
   }
   trap cleanup EXIT
@@ -152,10 +152,10 @@ main() {
 
   # ---- stage the chat database in a private folder ------------------------------------------
   # Sweep what an earlier run left if it was killed with SIGKILL or lost power: only this user's own
-  # real folders (never a link), named wa-saver.*, untouched for over an hour (a live run is younger).
+  # real folders (never a link), named zimsaved-work.* (or the older wa-saver.*), untouched for over an hour (a live run is younger).
   local stale
-  for stale in "${TMPDIR:-/tmp}"/wa-saver.*(N/Umm+60); do rm -rf -- "$stale" 2>/dev/null; done
-  TMP=$(mktemp -d "${TMPDIR:-/tmp}/wa-saver.XXXXXXXX" 2>/dev/null) || fail 1 'Could not make a temporary folder.'
+  for stale in "${TMPDIR:-/tmp}"/zimsaved-work.*(N/Umm+60) "${TMPDIR:-/tmp}"/wa-saver.*(N/Umm+60); do rm -rf -- "$stale" 2>/dev/null; done
+  TMP=$(mktemp -d "${TMPDIR:-/tmp}/zimsaved-work.XXXXXXXX" 2>/dev/null) || fail 1 'Could not make a temporary folder.'
   chmod 700 "$TMP" || fail 1 'Could not make a private temporary folder.'
 
   local enc=${BACKUP//\%/%25}
@@ -189,6 +189,29 @@ main() {
       [[ $rp == ChatStorage.sqlite ]] && fail 1 'The chat database could not be copied out of the backup.'
     fi
   done
+  # ---- the newest messages live in the -wal file; say so when it is missing or damaged ----------
+  # Same two texts as the web page (site/js/screens/progress.js); a test compares them.
+  local walmode='' walbad=0 walmagic=''
+  walmode=$(od -An -tu1 -j18 -N2 "$TMP/ChatStorage.sqlite" 2>/dev/null </dev/null)
+  if [[ ${walmode//[[:space:]]/} == 22 ]]; then
+    if [[ -z ${dbid[ChatStorage.sqlite-wal]:-} ]]; then
+      say 'This backup does not include the file where the chat app keeps its newest messages, so media from recent days may be missing from this list. Making a new backup with Finder and choosing the new folder may help. You can still save what is listed here.'
+    else
+      if [[ ! -f $TMP/ChatStorage.sqlite-wal ]]; then
+        walbad=1
+      else
+        local walsz
+        walsz=$(wc -c <"$TMP/ChatStorage.sqlite-wal" 2>/dev/null </dev/null); walsz=${walsz//[[:space:]]/}
+        [[ $walsz == <-> ]] || walsz=1
+        if (( walsz > 0 )); then
+          walmagic=$(od -An -tx1 -N4 "$TMP/ChatStorage.sqlite-wal" 2>/dev/null </dev/null)
+          walmagic=${walmagic//[[:space:]]/}
+          (( walsz >= 32 )) && [[ $walmagic == 377f0682 || $walmagic == 377f0683 ]] || walbad=1
+        fi
+      fi
+      (( walbad )) && say 'Some of the newest messages in this backup could not be read, so media from recent days may be missing from this list. To get them, make a new backup with Finder and choose the new folder. You can still save what is listed here.'
+    fi
+  fi
   [[ -n ${WA_SAVER_TEST_SLEEP:-} ]] && sleep $WA_SAVER_TEST_SLEEP   # test hook: lets a test interrupt here
 
   # ---- plan every file in SQL ---------------------------------------------------------------

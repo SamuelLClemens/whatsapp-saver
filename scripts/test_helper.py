@@ -15,7 +15,7 @@ clean-up, and that the backup is byte-for-byte and listing-for-listing unchanged
 Skips (said out loud, never silent): no zsh, no sqlite3 command, no plutil (binary plist cases).
 Run: python3 -I scripts/test_helper.py
 """
-import hashlib, os, plistlib, shutil, signal, sqlite3, subprocess, sys, tempfile, time, unicodedata
+import hashlib, os, plistlib, re, shutil, signal, sqlite3, subprocess, sys, tempfile, time, unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -129,7 +129,7 @@ def chat_db_bytes(tmp):
     out["_needs_wal"] = "ZWAMEDIAITEM" not in names and len(out["ChatStorage.sqlite-wal"]) > 0
     return out
 
-def build_backup(dest, tmp, encrypted=False, binary_plist=False, with_chat_app=True):
+def build_backup(dest, tmp, encrypted=False, binary_plist=False, with_chat_app=True, wal="present"):
     """Returns (backup folder, expected tree {relative path: bytes})."""
     dest = Path(dest); dest.mkdir(parents=True)
     rows, expected = [], {}                                   # (fileID, domain, relativePath, flags)
@@ -142,7 +142,13 @@ def build_backup(dest, tmp, encrypted=False, binary_plist=False, with_chat_app=T
     if with_chat_app:
         cdb = chat_db_bytes(tmp)
         put(DOMAIN, "ChatStorage.sqlite", cdb["ChatStorage.sqlite"])
-        put(DOMAIN, "ChatStorage.sqlite-wal", cdb["ChatStorage.sqlite-wal"])
+        if wal == "present":
+            put(DOMAIN, "ChatStorage.sqlite-wal", cdb["ChatStorage.sqlite-wal"])
+        elif wal == "damaged":                                # listed and on disk, but the header is wrong
+            put(DOMAIN, "ChatStorage.sqlite-wal", b"\x00" * 4 + cdb["ChatStorage.sqlite-wal"][4:])
+        elif wal == "file-missing":                           # listed in the index, file not in the backup
+            put(DOMAIN, "ChatStorage.sqlite-wal", b"", on_disk=False)
+        # wal == "absent": not listed at all
         put(DOMAIN, "ChatStorage.sqlite-shm", cdb["ChatStorage.sqlite-shm"])
         put(DOMAIN, "Message/Media", b"", on_disk=False, flags=2)
         for k, (_, lp, out) in MEDIA.items():
@@ -224,7 +230,14 @@ def run(args, home, tmpdir, stdin=None, script=HELPER, **extra):
                           env=env_for(home, tmpdir, **extra), stdin=subprocess.DEVNULL if stdin is None else None,
                           input=stdin)
 
-def leftovers(tmpdir): return sorted(p.name for p in Path(tmpdir).glob("wa-saver.*"))
+PREFIX = "zimsaved-work."                 # the helper's temporary folder; "wa-saver." is the old name, still swept
+def leftovers(tmpdir): return sorted(p.name for p in list(Path(tmpdir).glob(PREFIX + "*")) + list(Path(tmpdir).glob("wa-saver.*")))
+
+def web_text(name):
+    """The two warning texts exactly as site/js/screens/progress.js has them."""
+    src = (ROOT / "site" / "js" / "screens" / "progress.js").read_text(encoding="utf-8")
+    m = re.search(r"'wal-warning';.*?\? '((?:[^'\\]|\\.)*)'\s*:\s*'((?:[^'\\]|\\.)*)', 'error'", src, re.S)
+    return m.group(1 if name == "absent" else 2) if m else None
 
 SECRETS = ["Garden", "Zoë", "Brien", "Plans", "5550101", "1203630001", "u1.jpg", "orphan", "trick", "hidden"]
 
@@ -436,10 +449,10 @@ def run_all(sandbox, has_plutil):
                          preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
     seen = False
     for _ in range(150):
-        d = list(ctmp.glob("wa-saver.*"))
+        d = list(ctmp.glob(PREFIX + "*"))
         if d and (d[0] / "ChatStorage.sqlite").exists(): seen = True; break
         time.sleep(0.1)
-    mode = oct((list(ctmp.glob("wa-saver.*")) or [ctmp])[0].stat().st_mode & 0o777)
+    mode = oct((list(ctmp.glob(PREFIX + "*")) or [ctmp])[0].stat().st_mode & 0o777)
     os.killpg(p.pid, signal.SIGINT)
     try: rc = p.wait(timeout=20)
     except subprocess.TimeoutExpired: os.killpg(p.pid, signal.SIGKILL); rc = None
@@ -450,15 +463,16 @@ def run_all(sandbox, has_plutil):
     # 11b. owner-only permissions, and the sweep of stale private folders (ZS-P3)
     stmp = sandbox / "stmp"; stmp.mkdir()
     old_d = stmp / "wa-saver.OLDOLD01"; old_d.mkdir(); (old_d / "ChatStorage.sqlite").write_bytes(b"x")
+    old_n = stmp / (PREFIX + "OLDNEW01"); old_n.mkdir(); (old_n / "ChatStorage.sqlite").write_bytes(b"x")
     new_d = stmp / "wa-saver.NEWNEW01"; new_d.mkdir()
     keep_f = stmp / "wa-saver.FILE0001"; keep_f.write_bytes(b"x")
     target = sandbox / "sweep-target"; target.mkdir(); (target / "keep.txt").write_bytes(b"x")
     link = stmp / "wa-saver.LINK0001"; link.symlink_to(target)
     t_old = time.time() - 3 * 3600
-    os.utime(old_d, (t_old, t_old)); os.utime(keep_f, (t_old, t_old)); os.utime(target, (t_old, t_old))
+    os.utime(old_d, (t_old, t_old)); os.utime(old_n, (t_old, t_old)); os.utime(keep_f, (t_old, t_old)); os.utime(target, (t_old, t_old))
     out11b = sandbox / "out11b"
     r = run(["--backup", str(backup), "--out", str(out11b), "--no-open"], home, stmp)
-    check("sweep: a stale private folder (over an hour old) is removed at start", r.returncode == 0 and not old_d.exists(),
+    check("sweep: a stale private folder (over an hour old, old or new name) is removed at start", r.returncode == 0 and not old_d.exists() and not old_n.exists(),
           r.stdout + r.stderr)
     check("sweep: a recent folder, a plain file and a link are left alone",
           new_d.exists() and keep_f.exists() and link.is_symlink() and (target / "keep.txt").exists())
@@ -481,6 +495,22 @@ def run_all(sandbox, has_plutil):
                        env=env_for(home, tmpd), stdin=subprocess.DEVNULL)
     check("wrapper: runs the script next to it (--help)", r.returncode == 0 and "Usage: save-media.sh" in r.stdout,
           r.stdout + r.stderr)
+
+    # 12b. WAL mode with the -wal file absent, missing or damaged (ZS-B7)
+    wtxt = {k: web_text(k) for k in ("absent", "damaged")}
+    check("WAL texts: both warning texts were found in progress.js", all(wtxt.values()), wtxt)
+    check("WAL present: no warning on the normal fixture", wtxt["absent"] not in r0.stdout and wtxt["damaged"] not in r0.stdout)
+    for case, key, label in (("absent", "absent", "listed nowhere"), ("file-missing", "damaged", "listed but its file is missing"),
+                             ("damaged", "damaged", "bad header")):
+        wb, _ = build_backup(sandbox / "Backup" / ("WAL-" + case), sandbox, binary_plist=False, wal=case)
+        rw = run(["--backup", str(wb), "--out", str(sandbox / ("outw-" + case)), "--no-open"], home, tmpd)
+        other = "damaged" if key == "absent" else "absent"
+        # The fixture keeps its tables only in the WAL, so without it the helper then stops with its
+        # layout message; the warning must come first, once, in the web page's words.
+        check(f"WAL {label}: the helper says the web page's text, exactly once, before anything else",
+              rw.stdout.count(wtxt[key]) == 1 and wtxt[other] not in rw.stdout
+              and rw.stdout.startswith(wtxt[key]), rw.stdout + rw.stderr)
+        check(f"WAL {label}: no private temporary folder left", leftovers(tmpd) == [], leftovers(tmpd))
 
     # 13. option errors
     r = run(["--bogus"], home, tmpd)
