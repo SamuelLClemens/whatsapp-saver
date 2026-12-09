@@ -45,6 +45,28 @@ def js_files():
 
 def rel(p): return str(p.relative_to(ROOT))
 
+# Folders and suffixes the size, byte and network guards also read (audit 2026-12-09, finding F11):
+# the guards used to read shipped JS only, so a 1,600 line script or helper would have passed.
+EXTRA_DIRS = ["scripts", "tools", "helper", "site/helper", "site/css"]
+EXTRA_SUFFIX = {".js", ".mjs", ".py", ".sh", ".command", ".css"}
+EXTRA_SKIP = ("node_modules", ".git")
+
+def source_files():
+    """Every hand-written source file: shipped JS plus scripts/, tools/, helper/ and CSS."""
+    seen = set()
+    for f in js_files():
+        seen.add(f); yield f
+    for d in EXTRA_DIRS:
+        base = ROOT / d
+        if not base.exists():
+            continue
+        for f in sorted(base.rglob("*")):
+            if f in seen or not f.is_file() or f.suffix not in EXTRA_SUFFIX:
+                continue
+            if any(part in EXTRA_SKIP for part in f.relative_to(ROOT).parts):
+                continue
+            seen.add(f); yield f
+
 def check_parse():
     """Syntax-only check. node --check in CI; jsc on macOS (parse errors surface as SyntaxError)."""
     errs = []
@@ -72,7 +94,7 @@ def check_parse():
 
 def check_size():
     errs = []
-    for f in js_files():
+    for f in source_files():
         if any(rel(f).startswith(e) for e in SIZE_EXEMPT):
             continue
         n = sum(1 for _ in f.open(encoding="utf-8", errors="replace"))
@@ -83,7 +105,7 @@ def check_size():
 def check_bytes():
     """Source files and project documents must stay under their byte caps."""
     errs = []
-    for f in js_files():
+    for f in source_files():
         if any(rel(f).startswith(e) for e in SIZE_EXEMPT):
             continue
         n = f.stat().st_size
@@ -133,11 +155,20 @@ NET_PATTERNS = [
     (re.compile(r"""from\s+[`'"](?:https?:)?//"""), "import from an outside host"),
 ]
 
+CSS_NET = re.compile(r"""@import\s+(?:url\()?\s*[`'"]?(?:https?:)?//|url\(\s*[`'"]?(?:https?:)?//""")
+
 def check_network():
     errs = []
-    for f in js_files():
+    for f in source_files():
         if rel(f).startswith(tuple(SIZE_EXEMPT)):
             continue
+        if f.suffix == ".css":
+            for i, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+                if CSS_NET.search(line):
+                    errs.append(f"{rel(f)}:{i}: CSS import or url() from an outside host; the app makes no outside calls")
+            continue
+        if f.suffix not in {".js", ".mjs"}:
+            continue   # shell has its own guard
         for i, line in enumerate(f.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
             for pat, what in NET_PATTERNS:
                 if pat.search(line):
@@ -151,7 +182,7 @@ def check_network():
             errs.append("site/index.html: script or stylesheet from an outside host")
     return errs
 
-DASH_SCAN_SUFFIX = {".js", ".json", ".html", ".css", ".md", ".py", ".yml", ".webmanifest", ".sh", ".command"}
+DASH_SCAN_SUFFIX = {".js", ".json", ".html", ".css", ".md", ".py", ".yml", ".webmanifest", ".sh", ".command", ".mjs", ".txt", ".yaml", ".toml"}
 
 def check_dashes():
     """Owner rule 2026-12-02: no em dash anywhere (one shipped in the Almanac UI)."""
