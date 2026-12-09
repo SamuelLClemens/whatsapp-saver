@@ -212,16 +212,21 @@ def num(s):
     return int(str(s).split()[0].replace(",", ""))
 
 
+def submit_password(run, label, password):
+    """Type the invented password, submit, and read the field in the same step: it must be empty at once."""
+    check(label + ": the page says the password is not stored",
+          run.c.value("document.getElementById('password-box').innerText.includes('It is not stored')") is True)
+    after = run.c.value("(() => { const i = document.getElementById('backup-password'); i.value = %s; document.getElementById('unlock').click(); return i.value; })()" % json.dumps(password))
+    check(label + ": the password field is empty right after submit", after == "")
+
+
 def flow_folder(run, label, inn, out, exp_tree, password=None, expect_saved=None, expect_skipped=0):
     pick_plain_folder(run, inn, out)
     if password is not None:
         check(label + ": the password box appears", run.until("__t.visible('#password-box')", 20))
         check(label + ": the password field is type=password, autocomplete=off",
               run.c.value("(() => { const i = document.getElementById('backup-password'); return i.type === 'password' && i.autocomplete === 'off'; })()") is True)
-        check(label + ": the page says the password is not stored",
-              run.c.value("document.getElementById('password-box').innerText.includes('It is not stored')") is True)
-        after = run.c.value("(() => { const i = document.getElementById('backup-password'); i.value = %s; document.getElementById('unlock').click(); return i.value; })()" % json.dumps(password))
-        check(label + ": the password field is empty right after submit", after == "")
+        submit_password(run, label, password)
     ok = reach_progress(run)
     check(label + ": the list screen is reached", ok, run.hash())
     if not ok:
@@ -337,7 +342,7 @@ def main():
         check("wrong password: the field is empty and ready for a new try",
               run.c.value("(() => { const i = document.getElementById('backup-password'); return i.value === '' && !i.disabled; })()") is True)
         check("wrong password: still on the pick screen", run.hash() == "#/pick")
-        run.c.value("(() => { document.getElementById('backup-password').value = %s; document.getElementById('unlock').click(); })()" % json.dumps(PASSWORD))
+        submit_password(run, "encrypted", PASSWORD)
         ok = reach_progress(run)
         check("encrypted: right password reaches the list", ok, run.hash())
         tick_all(run)
@@ -523,7 +528,7 @@ def shots(run):
         run.click("#pick-folder"); run.until("__t.visible('#password-box')", 15); snap("5-password")
         run.c.value("(() => { document.getElementById('backup-password').value = 'wrong'; document.getElementById('unlock').click(); })()")
         run.until("document.querySelector('[role=alert]') && document.querySelector('[role=alert]').textContent.includes('Type it again')", 60); snap("6-wrong-password")
-        run.c.value("(() => { document.getElementById('backup-password').value = %s; document.getElementById('unlock').click(); })()" % json.dumps(PASSWORD))
+        submit_password(run, "width " + tag, PASSWORD)
         reach_progress(run); snap("7-choose")
         run.set_up("in-enc", "out-s-" + tag, 60)
         run.click("#save")
