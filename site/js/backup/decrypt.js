@@ -305,7 +305,10 @@ export async function openBackup(getRawSource, password, options = {}) {
     throw new BackupFormatError('Manifest.plist says the backup is encrypted but has no BackupKeyBag or ManifestKey');
   }
   const subtle = getSubtle(options.subtle);
-  const unlocked = await unlockKeybag(keybag, password, { subtle, onProgress: options.onProgress });
+  // unlockKeybag encodes the password in its synchronous start; drop this frame's reference at once.
+  const pending = unlockKeybag(keybag, password, { subtle, onProgress: options.onProgress });
+  password = '';
+  const unlocked = await pending;
 
   emit(options.onProgress, { stage: 'manifest' });
   const rawManifest = await getRawSource('Manifest.db');

@@ -12,8 +12,10 @@
 //   SALT, ITER rounds), 32 bytes out. That key unwraps each class key whose WRAP has bit 2 set
 //   (RFC 3394 AES key wrap). Class keys then unwrap the 40-byte keys of Manifest.db and files.
 //
-// The password: it is encoded, handed to WebCrypto and the encoded bytes are zeroed. It is not
-// stored on any object, not logged and never part of an error message. The unwrapped class keys
+// The password: unlockKeybag encodes it in its first synchronous step and drops its own reference
+// at once; the encoded bytes go to WebCrypto and are zeroed. It is not stored on any object, not
+// logged and never part of an error message. A JavaScript string cannot be wiped from memory, so
+// the honest claim is "not stored", not "erased": the engine frees the string when it chooses. The unwrapped class keys
 // stay non-extractable CryptoKey objects: their bytes never appear in JavaScript.
 
 export class BackupCryptoError extends Error {
@@ -144,10 +146,9 @@ const now = () => (typeof performance !== 'undefined' && performance.now ? perfo
 
 /**
  * The slow step: password to the key that unwraps the class keys. The returned key is a
- * non-extractable AES-KW CryptoKey. The password is encoded here and the bytes are zeroed.
+ * non-extractable AES-KW CryptoKey. It takes the encoded password bytes and zeroes them.
  */
-async function stretchPassword(subtle, password, attrs, onProgress) {
-  const pw = new TextEncoder().encode(password);
+async function stretchPassword(subtle, pw, attrs, onProgress) {
   let base;
   try {
     base = await subtle.importKey('raw', pw, 'PBKDF2', false, ['deriveBits', 'deriveKey']);
@@ -201,7 +202,10 @@ export async function unlockKeybag(keybagBytes, password, options = {}) {
   const subtle = getSubtle(options.subtle);
   const kb = parseKeybag(keybagBytes);
   emit(options.onProgress, { stage: 'keybag', classes: kb.classes.size });
-  const kek = await stretchPassword(subtle, password, kb.attrs, options.onProgress);
+  // Encode now (before any await) and drop the string reference: only the bytes live on, and they are zeroed.
+  const pwBytes = new TextEncoder().encode(password);
+  password = '';
+  const kek = await stretchPassword(subtle, pwBytes, kb.attrs, options.onProgress);
 
   const candidates = [...kb.classes.values()].filter(
     (c) => c.wpky instanceof Uint8Array && typeof c.wrap === 'number' && (c.wrap & WRAP_PASSCODE) && (c.ktyp === null || c.ktyp === 0),

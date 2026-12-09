@@ -1,6 +1,7 @@
 // Pick screen: choose the backup folder, ask for the password when the backup is encrypted, open it.
 // The password lives only in this file's submit handler: read from the field, the field is emptied at once,
-// the string goes to openBackup and is dropped. It is never stored, put in the URL, logged or in an error text.
+// the string goes to openBackup and the local reference is dropped. It is never stored, put in the URL,
+// logged or in an error text. The page says "not stored", not "erased": a JavaScript string cannot be wiped.
 import { el, button, linkButton, setMessage, makeThrottle, plural } from '../lib/dom.js';
 import { session, clearBackup } from '../lib/session.js';
 import { blobSource } from '../backup/sqlite-read.js';
@@ -166,7 +167,7 @@ export function render(root) {
   pwBox.hidden = true;
   pwBox.id = 'password-box';
   pwBox.append(el('h2', 'Step 2: the backup password'));
-  pwBox.append(el('p', 'This backup is protected with a password. Type the one you chose in Finder. It is used on this computer only. It is not saved anywhere.'));
+  pwBox.append(el('p', 'This backup is protected with a password. Type the one you chose in Finder. It is used on this computer only. It is not stored: the box is emptied when you press the button, and nothing is written to the browser or sent anywhere.'));
   const form = document.createElement('form');
   form.noValidate = true;
   const pwLabel = el('label', 'Backup password', 'field-label');
@@ -248,7 +249,9 @@ export function render(root) {
       else if (ev.stage === 'ready') waitText.textContent = 'Found ' + plural(ev.files, 'file', 'files') + ' to look at.';
     };
     try {
-      const backup = await openBackup(rawSource, password, { onProgress });
+      const opening = openBackup(rawSource, password, { onProgress });
+      password = '';
+      const backup = await opening;
       session.backup = backup;
       session.folderName = folderName;
       session.listing = null;
