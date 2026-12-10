@@ -1,5 +1,5 @@
 {
- "version": "217ca11e6e",
+ "version": "2925bbac9f",
  "files": {
   "index.html": "7e08cb0c4e05",
   "sw.js": "b57580de0b89",
@@ -15,17 +15,17 @@
   "js/backup/sqlite-wal.js": "3aaeda61d408",
   "js/lib/dom.js": "d5d29e5b3001",
   "js/lib/report.js": "46d4ff424965",
-  "js/lib/save.js": "1a67c277586c",
+  "js/lib/save.js": "c7a7c84ee222",
   "js/lib/session.js": "b03c45f69025",
   "js/lib/sha256.js": "e63d918824b4",
   "js/lib/update.js": "716031daf1c3",
-  "js/screens/done.js": "6ad72ee184d1",
+  "js/screens/done.js": "fc301e7fde59",
   "js/screens/guide.js": "8566d1360b2e",
   "js/screens/helper.js": "1646aa287b3c",
   "js/screens/home.js": "0458af5af6ac",
   "js/screens/notfound.js": "48d431dafca0",
   "js/screens/pick.js": "baa9e4e875b4",
-  "js/screens/progress.js": "5f48b85cbd23",
+  "js/screens/progress.js": "9f9f3c25b4c7",
   "manifest.webmanifest": "98d6a240c6a3",
   "icons/icon.svg": "050eebbdfd7a"
  }
