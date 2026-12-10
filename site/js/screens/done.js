@@ -7,7 +7,6 @@ const WHY = {
   damaged: 'the stored file is damaged or incomplete',
   'no room': 'there was no room left on the disk',
   blocked: 'the browser stopped writing to the folder',
-  'too large': 'the file is too large for ZIP files (4 GB or more)',
   other: 'another error',
 };
 

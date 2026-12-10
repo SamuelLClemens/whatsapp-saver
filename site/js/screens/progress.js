@@ -21,7 +21,6 @@ function reasonOf(e) {
   if (n === 'DecryptError') return 'damaged';
   if (n === 'QuotaExceededError') return 'no room';
   if (n === 'NotAllowedError' || n === 'SecurityError') return 'blocked';
-  if (n === 'RangeError') return 'too large';
   return 'other';
 }
 

@@ -13,8 +13,7 @@
 export const CHUNK = 1024 * 1024;
 // Fallback writer: the data of one ZIP part stays under this many bytes (see docs/slices/S4.md).
 export const ZIP_PART_BYTES = 256 * 1024 * 1024;
-export const ZIP_ENTRY_LIMIT = 0xfffffffe; // no ZIP64: one file must be smaller than 4 GiB
-const ZIP_MAX_ENTRIES = 60000;             // a part holds at most 65,535 entries without ZIP64
+const ZIP_MAX_ENTRIES = 60000;             // parts stay below 65,535 entries, so the end record stays classic
 const SETTLE_MS = 30000;                   // how long a finished part is kept for the browser to read it
 
 export class SaveAborted extends Error {
@@ -157,53 +156,114 @@ function dosDateTime(ms) {
 
 const FLAGS = 0x0808; // bit 3: sizes and CRC follow the data; bit 11: names are UTF-8
 
-function localHeader(nameBytes, time, date) {
-  const b = new DataView(new ArrayBuffer(30 + nameBytes.length));
+// ZIP64 follows the PKWARE ZIP application note (APPNOTE.TXT 6.3.x): 4.3.7 local file header, 4.3.9.2
+// data descriptor with 8-byte sizes, 4.3.12 central directory header, 4.3.14 ZIP64 end of central
+// directory record, 4.3.15 locator, 4.5.3 ZIP64 extended information extra field (id 0x0001), 4.4.1.4
+// (a value that does not fit is stored as all ones, so a value equal to the all-ones value is also
+// written in ZIP64). Nothing here is written for an archive whose sizes, offsets and entry count fit
+// the classic fields: such output is byte for byte what it was before ZIP64 support.
+const M32 = 0xffffffff;
+const M16 = 0xffff;
+
+function localHeader(nameBytes, time, date, big, size) {
+  const extra = big ? 20 : 0; // id, length, uncompressed size, compressed size
+  const b = new DataView(new ArrayBuffer(30 + nameBytes.length + extra));
   b.setUint32(0, 0x04034b50, true);
-  b.setUint16(4, 20, true);
+  b.setUint16(4, big ? 45 : 20, true);
   b.setUint16(6, FLAGS, true);
   b.setUint16(8, 0, true); // stored
   b.setUint16(10, time, true);
   b.setUint16(12, date, true);
+  if (big) {
+    b.setUint32(18, M32, true); // compressed size: see the extra field
+    b.setUint32(22, M32, true); // uncompressed size: see the extra field
+  }
   b.setUint16(26, nameBytes.length, true);
+  b.setUint16(28, extra, true);
   new Uint8Array(b.buffer).set(nameBytes, 30);
+  if (big) {
+    const x = 30 + nameBytes.length;
+    b.setUint16(x, 0x0001, true);
+    b.setUint16(x + 2, 16, true);
+    b.setBigUint64(x + 4, BigInt(size), true);
+    b.setBigUint64(x + 12, BigInt(size), true);
+  }
   return new Uint8Array(b.buffer);
 }
 
-function descriptor(crc, size) {
-  const b = new DataView(new ArrayBuffer(16));
+function descriptor(crc, size, big) {
+  const b = new DataView(new ArrayBuffer(big ? 24 : 16));
   b.setUint32(0, 0x08074b50, true);
   b.setUint32(4, crc, true);
-  b.setUint32(8, size, true);
-  b.setUint32(12, size, true);
+  if (big) {
+    b.setBigUint64(8, BigInt(size), true);
+    b.setBigUint64(16, BigInt(size), true);
+  } else {
+    b.setUint32(8, size, true);
+    b.setUint32(12, size, true);
+  }
   return new Uint8Array(b.buffer);
 }
 
 function centralRecord(e) {
-  const b = new DataView(new ArrayBuffer(46 + e.nameBytes.length));
+  const bigSize = e.size >= M32;
+  const bigOffset = e.offset >= M32;
+  const fields = (bigSize ? 16 : 0) + (bigOffset ? 8 : 0);
+  const extra = fields ? 4 + fields : 0;
+  const b = new DataView(new ArrayBuffer(46 + e.nameBytes.length + extra));
   b.setUint32(0, 0x02014b50, true);
-  b.setUint16(4, 20, true);
-  b.setUint16(6, 20, true);
+  b.setUint16(4, extra ? 45 : 20, true);
+  b.setUint16(6, extra ? 45 : 20, true);
   b.setUint16(8, FLAGS, true);
   b.setUint16(10, 0, true);
   b.setUint16(12, e.time, true);
   b.setUint16(14, e.date, true);
   b.setUint32(16, e.crc, true);
-  b.setUint32(20, e.size, true);
-  b.setUint32(24, e.size, true);
+  b.setUint32(20, bigSize ? M32 : e.size, true);
+  b.setUint32(24, bigSize ? M32 : e.size, true);
   b.setUint16(28, e.nameBytes.length, true);
-  b.setUint32(42, e.offset, true);
+  b.setUint16(30, extra, true);
+  b.setUint32(42, bigOffset ? M32 : e.offset, true);
   new Uint8Array(b.buffer).set(e.nameBytes, 46);
+  if (extra) {
+    let x = 46 + e.nameBytes.length; // the fields come in this order: sizes, then offset (4.5.3)
+    b.setUint16(x, 0x0001, true);
+    b.setUint16(x + 2, fields, true);
+    x += 4;
+    if (bigSize) {
+      b.setBigUint64(x, BigInt(e.size), true);
+      b.setBigUint64(x + 8, BigInt(e.size), true);
+      x += 16;
+    }
+    if (bigOffset) b.setBigUint64(x, BigInt(e.offset), true);
+  }
   return new Uint8Array(b.buffer);
 }
 
-function endRecord(count, cdSize, cdOffset) {
-  const b = new DataView(new ArrayBuffer(22));
-  b.setUint32(0, 0x06054b50, true);
-  b.setUint16(8, count, true);
-  b.setUint16(10, count, true);
-  b.setUint32(12, cdSize, true);
-  b.setUint32(16, cdOffset, true);
+/** The end of the archive: the classic record, preceded by the ZIP64 record and locator when needed. */
+function endRecords(count, cdSize, cdOffset) {
+  const big = count >= M16 || cdSize >= M32 || cdOffset >= M32;
+  const b = new DataView(new ArrayBuffer(big ? 56 + 20 + 22 : 22));
+  let x = 0;
+  if (big) {
+    b.setUint32(0, 0x06064b50, true);
+    b.setBigUint64(4, 44n, true);       // size of the rest of this record
+    b.setUint16(12, 45, true);
+    b.setUint16(14, 45, true);
+    b.setBigUint64(24, BigInt(count), true);
+    b.setBigUint64(32, BigInt(count), true);
+    b.setBigUint64(40, BigInt(cdSize), true);
+    b.setBigUint64(48, BigInt(cdOffset), true);
+    b.setUint32(56, 0x07064b50, true);  // locator
+    b.setBigUint64(64, BigInt(cdOffset + cdSize), true);
+    b.setUint32(72, 1, true);           // total number of disks
+    x = 76;
+  }
+  b.setUint32(x, 0x06054b50, true);
+  b.setUint16(x + 8, Math.min(count, M16), true);
+  b.setUint16(x + 10, Math.min(count, M16), true);
+  b.setUint32(x + 12, Math.min(cdSize, M32), true);
+  b.setUint32(x + 16, Math.min(cdOffset, M32), true);
   return new Uint8Array(b.buffer);
 }
 
@@ -222,33 +282,62 @@ export function downloadBlob(blob, filename, settleMs = SETTLE_MS) {
 
 /**
  * Store-only ZIP parts. Each part is a complete ZIP file: its data stays under `partBytes` (a single file
- * larger than that gets a part of its own, so memory is then that one file; a file of 4 GiB or more cannot
- * be written and is refused). Pieces are copied into Blobs as they arrive, which the browser may keep on
- * disk. When a part is full it is handed to `download` and the next one starts after `download` resolves,
- * so at most one part is held at a time.
+ * larger than that gets a part of its own). A file, or a part, of 4 GiB or more is written as ZIP64; smaller
+ * output is classic ZIP. Pieces are copied into Blobs as they arrive, which the browser may keep on disk.
+ * When a part is full it is handed to `download` and the next one starts after `download` resolves, so at
+ * most one part is held at a time.
+ *
+ * `options.sink(filename)` (optional) replaces the Blobs: it returns { write(bytes), close() } and each piece
+ * goes straight to it, so memory stays flat whatever the size of the file. A file that fails half way cannot
+ * be taken back from a sink: its bytes stay as an unused gap that no directory entry points to, which ZIP
+ * readers ignore. `options.maxEntries` (optional) lowers the entries per part.
  */
 export function createZipWriter(options = {}) {
   const partBytes = options.partBytes || ZIP_PART_BYTES;
+  const maxEntries = options.maxEntries || ZIP_MAX_ENTRIES;
   const download = options.download || ((blob, name) => downloadBlob(blob, name, options.settleMs));
   const encoder = new TextEncoder();
   let blobs = [];
+  let sink = null;
   let entries = [];
   let size = 0;
   let central = 0; // bytes the central directory of this part will take
   let partNo = 0;
 
+  async function put(bytes) {
+    if (options.sink) {
+      if (!sink) sink = options.sink('Zimsaved media part ' + (partNo + 1) + '.zip');
+      await sink.write(bytes);
+    } else {
+      blobs.push(new Blob([bytes])); // a copy: the source may reuse its buffer
+    }
+    size += bytes.length;
+  }
+
   async function flush() {
-    if (entries.length === 0) return;
+    if (entries.length === 0) {
+      if (sink) { const dead = sink; sink = null; await dead.close(); } // nothing but a failed file: close it
+      return;
+    }
     const cd = entries.map(centralRecord);
     const cdSize = cd.reduce((n, c) => n + c.length, 0);
-    const cdOffset = size;
-    const blob = new Blob([...blobs, ...cd, endRecord(entries.length, cdSize, cdOffset)], { type: 'application/zip' });
+    const end = endRecords(entries.length, cdSize, size);
+    const name = 'Zimsaved media part ' + (partNo + 1) + '.zip';
+    const wasSink = sink;
+    const done = blobs;
     partNo++;
     blobs = [];
     entries = [];
     size = 0;
     central = 0;
-    await download(blob, 'Zimsaved media part ' + partNo + '.zip');
+    sink = null;
+    if (wasSink) {
+      for (const c of cd) await wasSink.write(c);
+      await wasSink.write(end);
+      await wasSink.close();
+    } else {
+      await download(new Blob([...done, ...cd, end], { type: 'application/zip' }), name);
+    }
   }
 
   return {
@@ -257,37 +346,34 @@ export function createZipWriter(options = {}) {
     async add(name, source, opts = {}) {
       const { signal } = opts;
       check(signal);
-      if (source.size > ZIP_ENTRY_LIMIT) throw new RangeError('This file is too large for ZIP files (4 GB or more)');
       const nameBytes = encoder.encode(name);
-      const own = 30 + 16 + nameBytes.length;       // local header, name, descriptor
-      const record = 46 + nameBytes.length;        // its central directory record
-      if (entries.length > 0 && (size + source.size + own + central + record + 22 > partBytes || entries.length >= ZIP_MAX_ENTRIES)) {
+      const big = source.size >= M32;                 // sizes need the ZIP64 extra field
+      const own = 30 + (big ? 20 + 24 : 16) + nameBytes.length; // local header, extra, name, descriptor
+      const record = 46 + nameBytes.length + (big ? 20 : 0);    // its central directory record
+      if (entries.length > 0 && (size + source.size + own + central + record + 22 + (big ? 76 : 0) > partBytes || entries.length >= maxEntries)) {
         await flush();
       }
       const [time, date] = dosDateTime(opts.date);
       const keep = { blobs: blobs.length, size };
       const offset = size;
       try {
-        const head = localHeader(nameBytes, time, date);
-        blobs.push(new Blob([head]));
-        size += head.length;
+        await put(localHeader(nameBytes, time, date, big, source.size));
         let crc = 0;
         let n = 0;
         for await (const c of pieces(source, signal)) {
           crc = crc32(c, crc);
-          blobs.push(new Blob([c])); // a copy: the source may reuse its buffer
+          await put(c);
           n += c.length;
-          size += c.length;
         }
         if (n !== source.size) throw new Error('The file was shorter than expected');
-        const tail = descriptor(crc, n);
-        blobs.push(new Blob([tail]));
-        size += tail.length;
+        await put(descriptor(crc, n, big));
         entries.push({ nameBytes, time, date, crc, size: n, offset });
         central += record;
       } catch (e) {
-        blobs.length = keep.blobs; // forget the half-written entry
-        size = keep.size;
+        if (!options.sink) {
+          blobs.length = keep.blobs; // forget the half-written entry
+          size = keep.size;
+        }
         throw e;
       }
       return { status: 'saved' };
@@ -301,6 +387,7 @@ export function createZipWriter(options = {}) {
       entries = [];
       size = 0;
       central = 0;
+      sink = null;
     },
   };
 }
