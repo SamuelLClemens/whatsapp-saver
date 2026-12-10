@@ -10,7 +10,7 @@ audit category is in `docs/AUDIT-2026-12-09.md`.
 | I1 | The owner's first real-backup run (probe, plain, encrypted). The walkthrough session stopped at step 2 (Full Disk Access) on 2026-12-04 and never finished. Steps: `docs/feasibility.md`. Share counts only | session "first real runs walkthrough"; audit P5 | ZS-REAL |
 | I2 | Real-device checks of ZS-P7: iPhone thumb reach and readability once hosted; Safari Tab walk (Option+Tab); VoiceOver on the home screen | owner desk, ZS-P7 | ZS-REAL, ZS-XBROWSER |
 | I3 | Safari and Firefox memory on a large file is still ESTIMATED (Chrome only was measured) | `docs/memory.md`, audit F6 | ZS-XBROWSER |
-| I4 | A file of 4 GiB or more is refused on the ZIP route (no ZIP64) | `docs/PLAN.md` S4 status | ZS-ZIP64 |
+| I4 | ~~A file of 4 GiB or more is refused on the ZIP route (no ZIP64)~~ SHIPPED: ZIP64 in `save.js`, PR 30 | `docs/PLAN.md` S4 status | ZS-ZIP64 |
 | I5 | The helper keeps `?` and `"` in chat folder names where the web tool writes `_`; same-second files are numbered in a different order. Routes agree on the files and hashes but not on every name | `docs/PLAN.md` S5 status | ZS-NAMES |
 | I6 | Size, network and dash guards do not read `scripts/`, `tools/`, `helper/` or CSS (audit F11) | audit 2026-12-08 | ZS-GUARDS |
 | I7 | The password is a plain JavaScript string and cannot be wiped; only the encoded copy is zeroed. Shorten its life and say so honestly (audit F7) | audit F7 | ZS-PWD |

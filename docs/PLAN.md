@@ -223,7 +223,7 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
   and encrypted fixture to a folder, second run skips all, cancel and resume, ZIP parts, 40
   screenshots at 375 and 1440, no outside request). Writer tests 24 of 24 under Node in CI.
   The browser test is local only (not in CI). ZIP parts are 256 MiB; a file of 4 GiB or more is
-  refused (no ZIP64). Not verified: a real backup, real folder dialogs, Safari and Firefox
+  written as ZIP64 (ZS-ZIP64, PR 30; 5 GiB invented file read back by `unzip -t` and Python zipfile). Not verified: a real backup, real folder dialogs, Safari and Firefox
   (`docs/slices/S4.md`). The owner's own run is still open.
 
 ### S5 Mac helper (free route, decision D8)
