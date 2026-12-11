@@ -1,11 +1,11 @@
 {
- "version": "2925bbac9f",
+ "version": "522bf242b5",
  "files": {
-  "index.html": "7e08cb0c4e05",
+  "index.html": "f9de535c3c10",
   "sw.js": "b57580de0b89",
   "css/app.css": "0e2eb2fb1060",
   "css/tokens.css": "d6e5acf1adfe",
-  "js/app.js": "2187dafa422f",
+  "js/app.js": "12cb8d90aaac",
   "js/backup/bplist.js": "a507c1328f77",
   "js/backup/chat-media.js": "3becc118a350",
   "js/backup/decrypt.js": "a62ecc1b993a",
@@ -18,7 +18,7 @@
   "js/lib/save.js": "c7a7c84ee222",
   "js/lib/session.js": "b03c45f69025",
   "js/lib/sha256.js": "e63d918824b4",
-  "js/lib/update.js": "716031daf1c3",
+  "js/lib/update.js": "61bd8ca7cb49",
   "js/screens/done.js": "fc301e7fde59",
   "js/screens/guide.js": "8566d1360b2e",
   "js/screens/helper.js": "1646aa287b3c",
