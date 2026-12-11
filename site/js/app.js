@@ -1,5 +1,6 @@
 // Router and boot. One module per screen lives in js/screens/. Keep this file under 300 lines.
 import { initUpdates, currentVersion } from "./lib/update.js";
+import { session } from "./lib/session.js";
 
 const ROUTES = {
   "/": () => import("./screens/home.js"),
@@ -43,5 +44,13 @@ initUpdates({
     const bar = document.getElementById("update");
     bar.hidden = false;
     document.getElementById("update-go").onclick = reload;
+  },
+  // Work in progress: a backup held in memory, or any typed text on the page. A reload would lose it.
+  isBusy() {
+    if (session.backup || session.listing) return true;
+    return [...document.querySelectorAll("input, textarea")].some((e) => e.type !== "file" && e.type !== "checkbox" && e.type !== "radio" && e.value !== "");
+  },
+  onBusy() {
+    document.getElementById("update-note").hidden = false;
   },
 });

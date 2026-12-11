@@ -1,5 +1,6 @@
 // Update delivery: check when the page becomes visible again. Never reloads by itself:
-// when a newer copy is ready it calls onReady(reload) and the person chooses.
+// when a newer copy is ready it calls onReady(apply) and the person chooses. While isBusy() is true
+// (typed text, a backup open, a copy running) nothing is applied or reloaded: onBusy() is called instead.
 const MANIFEST_URL = "asset-manifest.json";
 
 async function manifestVersion() {
@@ -23,14 +24,23 @@ export async function currentVersion() {
   }
 }
 
-export function initUpdates({ onReady }) {
+export function initUpdates({ onReady, isBusy = () => false, onBusy = () => {} }) {
   if (!("serviceWorker" in navigator)) return;
   const sw = navigator.serviceWorker;
   let reloading = false;
   const hadController = Boolean(sw.controller);
 
+  function guarded(action) {
+    return () => { if (isBusy()) onBusy(); else action(); };
+  }
+
   function offer(worker) {
-    onReady(() => worker.postMessage("skip-waiting"));
+    onReady(guarded(() => worker.postMessage("skip-waiting")));
+  }
+
+  function reloadNow() {
+    reloading = true;
+    location.reload();
   }
 
   async function check() {
@@ -52,8 +62,10 @@ export function initUpdates({ onReady }) {
 
   sw.addEventListener("controllerchange", () => {
     if (!hadController || reloading) return;
-    reloading = true;
-    location.reload(); // only reached after the person chose "Reload now"
+    // Reached after the person chose "Reload now" here or in another open tab. A page that holds
+    // typed text or an open backup is never reloaded: it offers the reload for when the work is done.
+    if (isBusy()) { onReady(guarded(reloadNow)); onBusy(); return; }
+    reloadNow();
   });
 
   document.addEventListener("visibilitychange", () => {
