@@ -1,3 +1,10 @@
+# Handoff: 2026-12-11 (ZS-UPD1 update delivery)
+
+## Shipped (ZS-UPD1)
+- `tools/update-test/run-chrome.py` (in `browser-tests.yml`, checkout now `fetch-depth: 0`): installs real older releases from git history (b17f3bb, ee3f58d), serves the current one, proves find-on-return, no self-reload, version line, only own caches removed, no user data in the release cache, canaries survive in localStorage, sessionStorage, IndexedDB, OPFS and an unrelated cache. 65 of 65 locally; 3 busy checks fail without the fix.
+- Fix: a busy page (typed text or an open backup) is never reloaded, also not by another tab's update (`site/js/lib/update.js`, `app.js`, note in `index.html`).
+- `docs/update-delivery.md`: guarantees and the past-address list. No address ever moved, no redirect added. Live hosts and a real phone: not verified (owner desk steps written).
+
 # Handoff: 2026-12-09 (ZS-DEL1 verified-copy report)
 
 ## Shipped (ZS-DEL1)
