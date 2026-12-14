@@ -1,5 +1,5 @@
 {
- "version": "522bf242b5",
+ "version": "2e60d7553f",
  "files": {
   "index.html": "f9de535c3c10",
   "sw.js": "b57580de0b89",
@@ -13,7 +13,7 @@
   "js/backup/manifest.js": "c87e867ba5c5",
   "js/backup/sqlite-read.js": "bf071a04bb3a",
   "js/backup/sqlite-wal.js": "3aaeda61d408",
-  "js/lib/dom.js": "d5d29e5b3001",
+  "js/lib/dom.js": "9ed1060b8662",
   "js/lib/report.js": "46d4ff424965",
   "js/lib/save.js": "c7a7c84ee222",
   "js/lib/session.js": "b03c45f69025",
