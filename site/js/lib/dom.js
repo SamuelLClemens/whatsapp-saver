@@ -4,7 +4,7 @@
 export const OTHERS_NOTE = 'The saved files include photos, videos and messages that other people sent you. Keep them private.';
 
 /** Owner decision of 2026-12-08 ("Tell the user only"): shown on the home, done and helper screens. Wording pending the owner's OK. */
-export const LOCAL_NOTE = 'Other user accounts on the same Mac may be able to open the folders you save. If the Mac helper is stopped by force or the power fails, a temporary working copy of the chat database can stay behind: in Terminal, run open "$TMPDIR" and move any folder whose name starts with "wa-saver" to the Trash. The helper also removes such a folder itself at its next start, once it is over an hour old.';
+export const LOCAL_NOTE = 'Other user accounts on the same Mac may be able to open the folders you save. If the Mac helper is stopped by force or the power fails, a temporary working copy of the chat database can stay behind: in Terminal, run open "$TMPDIR" and move any folder whose name starts with "zimsaved-work" (or "wa-saver", left by an older version) to the Trash. The helper also removes such a folder itself at its next start, once it is over an hour old.';
 
 export function el(tag, text, cls) {
   const e = document.createElement(tag);

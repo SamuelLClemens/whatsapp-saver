@@ -284,9 +284,72 @@ def check_data():
                         "scripts/make_fixture.py, never committed (or add it to DATA_ALLOWED with a reason)")
     return errs
 
+# --- note and helper agree on the temporary folder name (ZS-FIX1, harvest item of 2026-12-12) ---
+def check_note():
+    """The on-screen note tells people which leftover folder to trash; it must name the prefix the helper really uses."""
+    helper, dom = ROOT / "helper/save-media.sh", ROOT / "site/js/lib/dom.js"
+    if not helper.exists() or not dom.exists():
+        return []
+    m = re.search(r'mktemp -d "[^"]*/([A-Za-z0-9_-]+)\.X{6,}"', helper.read_text())
+    if not m:
+        return ["helper/save-media.sh: no mktemp -d line with a named prefix found"]
+    note = re.search(r"export const LOCAL_NOTE = (.*);", dom.read_text())
+    if not note:
+        return ["site/js/lib/dom.js: LOCAL_NOTE not found"]
+    return [] if f'"{m.group(1)}"' in note.group(1) else [
+        f'site/js/lib/dom.js: LOCAL_NOTE does not name the helper temporary folder prefix "{m.group(1)}"']
+
+# --- secret scan (ZS-FIX1): tree and git history; prints the file or commit and the pattern name, never the value ---
+SECRET_PATTERNS = {
+    "AWS access key id": r"AKIA[0-9A-Z]{16}",
+    "private key block": r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY",
+    "GitHub token": r"gh[pousr]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,}",
+    "Slack token": r"xox[abprs]-[A-Za-z0-9-]{10,}",
+    "Google API key": r"AIza[0-9A-Za-z_-]{35}",
+    "Stripe or similar secret key": r"[sr]k_live_[0-9A-Za-z]{20,}",
+    "JSON web token": r"eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}",
+}
+SECRET_RE = {k: re.compile(v) for k, v in SECRET_PATTERNS.items()}
+
+def scan_text(label, text):
+    return [f"{label}: looks like a {name} (value not shown)" for name, rx in SECRET_RE.items() if rx.search(text)]
+
+def check_secrets():
+    errs = []
+    git = shutil.which("git")
+    tracked = None
+    if git and (ROOT / ".git").exists():
+        r = subprocess.run([git, "-C", str(ROOT), "ls-files"], capture_output=True, text=True)
+        if r.returncode == 0:
+            tracked = [ROOT / n for n in r.stdout.splitlines()]
+    if tracked is None:
+        tracked = [f for f in ROOT.rglob("*") if f.is_file() and ".git" not in f.relative_to(ROOT).parts]
+    for f in tracked:
+        try:
+            if not f.is_file() or f.stat().st_size > 5_000_000:
+                continue
+            errs += scan_text(rel(f), f.read_bytes().decode("utf-8", "ignore"))
+        except OSError:
+            pass
+    if git and (ROOT / ".git").exists():
+        rx = "|".join(SECRET_PATTERNS.values())
+        r = subprocess.run([git, "-C", str(ROOT), "log", "--all", "-p", "--format=@@%h", "-G", rx, "--pickaxe-regex"],
+                           capture_output=True, text=True, errors="ignore")
+        commit = "?"
+        seen = set()
+        for line in r.stdout.splitlines():
+            if line.startswith("@@"):
+                commit = line[2:]
+            elif line.startswith("+"):
+                for e in scan_text("history commit " + commit, line):
+                    if e not in seen:
+                        seen.add(e); errs.append(e)
+    return errs
+
 CHECKS = [("parse", check_parse), ("size", check_size), ("bytes", check_bytes),
           ("manifest", check_manifest), ("network", check_network), ("dashes", check_dashes),
-          ("vendor", check_vendor), ("shell", check_shell), ("helper", check_helper), ("data", check_data)]
+          ("vendor", check_vendor), ("shell", check_shell), ("helper", check_helper), ("data", check_data),
+          ("note", check_note), ("secrets", check_secrets)]
 
 def main():
     failed = 0

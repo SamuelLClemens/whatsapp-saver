@@ -114,7 +114,13 @@ export function createFolderWriter(root) {
           if ((await handle.getFile()).size !== source.size) throw new Error('The saved file has the wrong size');
         } catch (e) {
           try { await w.abort(); } catch (_) { /* already closed */ }
-          try { await dir.removeEntry(candidate); } catch (_) { /* nothing to remove */ }
+          // Chrome can still hold the lock for a moment after abort(): retry, so no empty leftover stays behind.
+          for (let tries = 0; tries < 6; tries++) {
+            try { await dir.removeEntry(candidate); break; } catch (re) {
+              if (re.name === 'NotFoundError') break;
+              await new Promise((r) => setTimeout(r, 25 * (tries + 1)));
+            }
+          }
           throw e;
         }
         return { status: 'saved', path: parts.concat(candidate).join('/') };
