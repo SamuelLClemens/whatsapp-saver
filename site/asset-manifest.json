@@ -1,5 +1,5 @@
 {
- "version": "ece094f656",
+ "version": "6477f3b45b",
  "files": {
   "index.html": "f9de535c3c10",
   "sw.js": "b57580de0b89",
@@ -22,7 +22,7 @@
   "js/screens/done.js": "fc301e7fde59",
   "js/screens/guide.js": "8566d1360b2e",
   "js/screens/helper.js": "1646aa287b3c",
-  "js/screens/home.js": "0458af5af6ac",
+  "js/screens/home.js": "f2a6603e564f",
   "js/screens/notfound.js": "48d431dafca0",
   "js/screens/pick.js": "baa9e4e875b4",
   "js/screens/progress.js": "9f9f3c25b4c7",
