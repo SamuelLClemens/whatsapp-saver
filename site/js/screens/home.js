@@ -8,6 +8,10 @@ export function render(root) {
     el("h1", "Save the photos, videos and files from your chat app to your computer"),
     el("p", "This tool will copy the media that your chat app has already saved on your iPhone onto your own computer, sorted by chat and date. It reads a backup of your iPhone that you make yourself with Finder."),
   );
+  // ZS-UX1: the three ways to start come right after the intro, so the first action is on the first screen of a phone.
+  const actions = el("div", null, "actions");
+  actions.append(linkButton("Start: make a backup", "#/guide"), linkButton("I already have a backup folder", "#/pick", "secondary"), linkButton("Use the Mac helper instead", "#/helper", "secondary"));
+  root.append(actions);
   const privacy = el("section", null, "card");
   privacy.append(
     el("h2", "Nothing leaves your device"),
@@ -25,9 +29,6 @@ export function render(root) {
     ]),
   );
   root.append(privacy, limits, el("p", "This is an early test version. Do not rely on it yet."));
-  const actions = el("div", null, "actions");
-  actions.append(linkButton("Start: make a backup", "#/guide"), linkButton("I already have a backup folder", "#/pick", "secondary"), linkButton("Use the Mac helper instead", "#/helper", "secondary"));
-  root.append(actions);
   // Credit (owner decision D14): the backup format was learned from this open-source project.
   const credit = el("p", "How a backup is laid out was learned from the open-source project ", "hint");
   credit.id = "credit";
