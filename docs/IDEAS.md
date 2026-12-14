@@ -25,3 +25,7 @@ audit category is in `docs/AUDIT-2026-12-09.md`.
 | I16 | Local leftovers: worktree `audit-2026-12-05-ec7b40` and branches `claude/audit-2026-12-05-ec7b40`, `claude/loving-kilby-53996c`, `claude/silly-elion-4de832`, `claude/zs-p7-a11y-0613b6`, `feat/zs-p1-wal-reader`. All merged or empty, but deletion needs the owner's yes | this audit; `git worktree list` | ZS-DOCS (owner approval) |
 | I17 | Gatekeeper wording on macOS 14 and 15, and the Full Disk Access prompt, never seen (U9 part) | `docs/PLAN.md` U9 | ZS-REAL |
 | I18 | A commit-author email address in history matters only if the repository ever becomes public | audit F12, D17 | none (owner, only if public) |
+| I19 | `LOCAL_NOTE` in `site/js/lib/dom.js` tells users to look for folders starting with "wa-saver"; the helper now makes `zimsaved-work.*` (the sweep still removes both). Fix the note | harvest 2026-12-12, checked 2026-12-14 | ZS-FIX1 |
+| I20 | A cancel-timing browser check failed once in CI; cause not reproduced. Make it deterministic | harvest 2026-12-12 | ZS-FIX1 |
+| I21 | No secret scan in the guards or CI; no `concurrency` block and no `timeout-minutes` in `guards.yml` | score 2026-12-14 | ZS-FIX1 |
+| I22 | Six criteria had no measurement on 2026-12-14 (C1, C2, C3, C11, C12, C15) | `docs/SCORE-2026-12-14.md` | ZS-MEASURE |
