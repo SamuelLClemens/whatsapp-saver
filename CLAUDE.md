@@ -29,8 +29,7 @@ Media comes first. Chat text is a later, smaller goal. iPhone first; Android and
 
 ## Layout (plain ES modules, no build step)
 - `site/` is the only folder that gets published (Cloudflare Pages, output `site`, no build
-  command). Docs, scripts, the helper source and CI stay outside it. Nothing exists in it
-  before slice S1.
+  command). Docs, scripts, the helper source and CI stay outside it. Everything the site serves is in it.
 - `site/index.html` loads `js/app.js` (router, at most 300 lines).
 - `site/js/screens/<name>.js`: one module per screen. `site/js/lib/`: shared helpers.
 - `site/js/backup/`: the pure backup reader. No DOM, no storage, no network. Files in, list out.
@@ -73,7 +72,7 @@ Media comes first. Chat text is a later, smaller goal. iPhone first; Android and
   Must pass before a PR.
 - Parse-check edited JS: `jsc -m FILE` (no Node on this machine; `jsc` lives at
   `/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc`). Node runs in CI.
-- Serve: the `.claude/launch.json` entry `whatsapp-saver` (port 8766), from slice S1 on.
+- Serve: the `.claude/launch.json` entry `whatsapp-saver` (port 8766).
 - Screens: headless Chrome over CDP at 1440 and 375 px, light and dark. The browser pane is
   always hidden and cannot measure layout. Headless Chrome here needs `--no-sandbox` and a
   profile outside `/private/tmp`; drivers live in `~/Library/Caches/nomadic-audit/`.
