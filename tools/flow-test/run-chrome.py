@@ -378,7 +378,7 @@ def main():
         left = num(stat(run, "n-left"))
         check("cancel: some files saved, some left (%d saved, %d left)" % (saved1, left), 0 < saved1 < len(tree_plain) and left > 0 and saved1 + left == len(tree_plain), (saved1, left))
         part = run.tree("out-e")
-        check("cancel: every saved file is whole and correct (no half files)", len(part) == saved1 and all(tree_plain.get(k) == v for k, v in part.items()), (len(part), saved1))
+        check("cancel: every saved file is whole and correct (no half files)", len(part) == saved1 and all(tree_plain.get(k) == v for k, v in part.items()), (len(part), saved1, [k for k, v in part.items() if tree_plain.get(k) != v][:3]))
         run.set_up("in-plain", "out-e", 0)
         run.click("a.btn[href='#/progress']")
         reach_progress(run)
