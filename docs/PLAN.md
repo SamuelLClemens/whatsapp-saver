@@ -359,3 +359,26 @@ Backlog B8 and B9. Each is one session. None changes the phone except ZS-DEL4 to
   Needs the owner's yes. Turns F-D10 and F-D11 into measured facts.
 - ZS-DEL5 Android delete by cable. Not planned; only after ZS-DEL4 and an owner decision.
 - ZS-DEL6 Backup edit and restore. Parked, not recommended: high risk, changes the "only reads" promise. Owner and counsel first.
+
+## Plan to reach 9 (week of 2026-12-14, from `docs/SCORE-2026-12-14.md`)
+Phase 2 slices, one at a time, ordered by score gain for the effort. Rescue backups: none exist for this project. Every
+slice: local guards, one push, PR, merge on green, then re-score the criterion touched. The 20-category plan in
+`docs/AUDIT-2026-12-09.md` still holds for slices not repeated here.
+
+| Order | Slice | Goal | Done when (measured) | Lifts |
+|---|---|---|---|---|
+| 1 | ZS-FIX1 | Fix the on-screen note that names the temporary folder `wa-saver` (the helper makes `zimsaved-work`, `site/js/lib/dom.js` `LOCAL_NOTE`; also `.wa-saver.$$.part` in `helper/save-media.sh`), with a guard test that the note and the helper agree. Add a local secret scan to `scripts/check.py` (history and tree, no values printed). Add `concurrency` and `timeout-minutes` to both workflows. Find and fix the flaky cancel-timing check | Guard test fails on a planted mismatch; secret scan finds a planted fake token and passes on the tree; 10 consecutive local runs of the cancel check pass; `check.py` all ok | C4, C9, C14, C16 |
+| 2 | ZS-MEASURE | Real-screen proof, headless Chrome at 375 and 1440 px, screenshots kept outside the repo and named in the score file: taps and seconds from home to first saved file, wrong password and empty folder, back button, newest cards (copy check, notes), safe areas; side-by-side with iMazing (10 points of C12); onboarding seconds and next step (C15); a local Lighthouse run on the served `site/` folder (C1, C2) | Six UNKNOWN criteria have a dated number and a proof path in the score file | C6, C11, C12, C15, C1, C2 |
+| 3 | ZS-DOCS | `docs/HANDOFF.md` one note and one Next line; stale lines in `CLAUDE.md` ("Nothing exists in it before slice S1", "from slice S1 on"); statuses; list stale branches and this worktree for the owner. Docs only: rides along with slice 1 or 2 | `CLAUDE.md` under 150 lines and true line by line | C13, hygiene |
+| 4 | ZS-UX1 | First-visit pass on home, guide and helper screens from the ZS-MEASURE findings against iMazing: fewer steps before the first action, one next step per screen, a next step after "done" | Steps and seconds before and after; a11y test 228 of 228 or more; C11 and C12 at 8 or more | C11, C12, C15 |
+| 5 | ZS-XBROWSER | WebKit and Firefox run of the flow and ZIP tests, Lighthouse in CI. Needs the owner's yes on a CI-only test tool | Flow passes in 3 engines; Lighthouse accessibility 95 or more on each screen | C2, C6, C9 |
+| 6 | ZS-NAMES, ZS-I18N-A | Helper and web agree on `?`, `"` and numbering; move all strings to one file (no new language) | Route lists identical on the fixture; zero literal English in screens | C13, C8 |
+| 7 | ZS-DEL2 | "Free up the phone" page after the copy check passes. Needs owner OK on texts and counsel on wording | As in the delete-after-copy list | C7 |
+
+Behind the owner (code cannot lift these; the ceilings below hold until the owner acts):
+- ZS-REAL, the first run on the owner's own backup: C7 5 to 8, C14 6 to 8, C16 7 to 9.
+- ZS-DEPLOY, the Cloudflare Pages walkthrough: makes C1, C2, C3 measurable; C5 7 to 9 with a phone proof on the live host; adds HSTS, X-Frame-Options, COOP and CORP to `_headers` when the host is known (C3 4 of 8 now).
+- ZS-NOTICES, the owner's OK on the texts and counsel on wording (questions only, Omer Hanegbi or Omri Siri): C10, C4, C7.
+- Language decision (C8 is N/A until then).
+Ceiling without any owner step: about 7 on C4, C6, C7, C9, C14 and C16; 9 on C13. A 9 on every criterion is not reachable
+without the owner steps above. Honest estimate, not a measurement.
