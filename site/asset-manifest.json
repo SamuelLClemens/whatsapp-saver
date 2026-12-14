@@ -1,5 +1,5 @@
 {
- "version": "2e60d7553f",
+ "version": "ece094f656",
  "files": {
   "index.html": "f9de535c3c10",
   "sw.js": "b57580de0b89",
@@ -15,7 +15,7 @@
   "js/backup/sqlite-wal.js": "3aaeda61d408",
   "js/lib/dom.js": "9ed1060b8662",
   "js/lib/report.js": "46d4ff424965",
-  "js/lib/save.js": "c7a7c84ee222",
+  "js/lib/save.js": "910c1468da20",
   "js/lib/session.js": "b03c45f69025",
   "js/lib/sha256.js": "e63d918824b4",
   "js/lib/update.js": "61bd8ca7cb49",
