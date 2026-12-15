@@ -17,6 +17,10 @@ GOOD = """/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
 
 /sw.js
   Cache-Control: no-cache
@@ -36,6 +40,11 @@ bad = {
     "nosniff weakened": GOOD.replace("nosniff", "off"),
     "referrer weakened": GOOD.replace("no-referrer", "unsafe-url"),
     "permissions camera allowed": GOOD.replace("camera=()", "camera=*"),
+    "HSTS dropped": GOOD.replace("  Strict-Transport-Security: max-age=31536000\n", ""),
+    "HSTS too short": GOOD.replace("max-age=31536000", "max-age=60"),
+    "frame options dropped": GOOD.replace("  X-Frame-Options: DENY\n", ""),
+    "opener policy weakened": GOOD.replace("Opener-Policy: same-origin", "Opener-Policy: unsafe-none"),
+    "resource policy weakened": GOOD.replace("Resource-Policy: same-origin", "Resource-Policy: cross-origin"),
     "rule points at a missing file": GOOD + "\n/gone.json\n  Cache-Control: no-cache\n",
     "empty file": "",
 }

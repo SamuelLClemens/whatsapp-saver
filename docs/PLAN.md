@@ -377,7 +377,7 @@ slice: local guards, one push, PR, merge on green, then re-score the criterion t
 
 Behind the owner (code cannot lift these; the ceilings below hold until the owner acts):
 - ZS-REAL, the first run on the owner's own backup: C7 5 to 8, C14 6 to 8, C16 7 to 9.
-- ZS-DEPLOY, the Cloudflare Pages walkthrough: makes C1, C2, C3 measurable; C5 7 to 9 with a phone proof on the live host; adds HSTS, X-Frame-Options, COOP and CORP to `_headers` when the host is known (C3 4 of 8 now).
+- ZS-DEPLOY, the Cloudflare Pages walkthrough: makes C1, C2, C3 measurable; C5 7 to 9 with a phone proof on the live host; HSTS, X-Frame-Options, COOP and CORP were added to `_headers` early (ZS-HDR, 2026-12-16, 8 of 8 locally); HSTS max-age 31536000 without includeSubDomains or preload, so it commits only the one host.
 - ZS-NOTICES, the owner's OK on the texts and counsel on wording (questions only, Omer Hanegbi or Omri Siri): C10, C4, C7.
 - Language decision (C8 is N/A until then).
 Ceiling without any owner step: about 7 on C4, C6, C7, C9, C14 and C16; 9 on C13. A 9 on every criterion is not reachable
