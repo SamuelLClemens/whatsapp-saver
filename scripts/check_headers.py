@@ -59,7 +59,18 @@ def weak(name, value):
     if n == "permissions-policy":
         compact = v.replace(" ", "")
         return [f"Permissions-Policy must keep {f}=() off" for f in ("camera", "microphone", "geolocation") if f + "=()" not in compact]
+    if n == "x-frame-options" and v not in ("deny", "sameorigin"): return ["X-Frame-Options must be DENY or SAMEORIGIN"]
+    if n == "cross-origin-opener-policy" and v not in ("same-origin", "same-origin-allow-popups"): return ["Cross-Origin-Opener-Policy must be same-origin"]
+    if n == "cross-origin-resource-policy" and v not in ("same-origin", "same-site"): return ["Cross-Origin-Resource-Policy must be same-origin or same-site"]
+    if n == "strict-transport-security":
+        m = re.search(r"max-age=(\d+)", v)
+        return [] if m and int(m.group(1)) >= 15552000 else ["Strict-Transport-Security max-age must be at least 15552000"]
     return []
+REQUIRED = ["content-security-policy", "x-content-type-options", "referrer-policy", "permissions-policy",
+            "strict-transport-security", "x-frame-options", "cross-origin-opener-policy", "cross-origin-resource-policy"]
+
+REQUIRED = ["content-security-policy", "x-content-type-options", "referrer-policy", "permissions-policy",
+            "strict-transport-security", "x-frame-options", "cross-origin-opener-policy", "cross-origin-resource-policy"]
 
 def match(pattern, path):
     if pattern == "/*": return True
@@ -80,7 +91,8 @@ def static_problems(site, rules, text):
     if not rules: return ["_headers declares no rules"]
     if len(rules) > MAX_RULES: errs.append(f"{len(rules)} rules; Cloudflare Pages allows {MAX_RULES}")
     errs += [f"line longer than {MAX_LINE} characters" for l in text.splitlines() if len(l) > MAX_LINE]
-    if "content-security-policy" not in expected(rules, "/"): errs.append("no Content-Security-Policy on /*")
+    have = expected(rules, "/")
+    errs += [f"no {n} on /* (the guard keeps all {len(REQUIRED)} headers)" for n in REQUIRED if n not in have]
     for pat, hs in rules:
         if not hs: errs.append(f"rule {pat} has no headers")
         if not pat.startswith("/"): errs.append(f"rule {pat} must start with /")
