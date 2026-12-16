@@ -370,6 +370,31 @@ CREATE TABLE meta AS SELECT
   local tty=0
   [[ -t 1 ]] && tty=1
   (( DRY || VERIFY )) || mkdir -p -- "$OUT" || fail 1 'Could not make the output folder.'
+  # ---- names marker (slice ZS-NAMES-D, docs/names.md) --------------------------------------
+  # One small file, .zimsaved-names, says which naming scheme the folder was made with. No marker means
+  # scheme 1 (every folder made so far). A scheme this version does not know is refused, so names of two
+  # schemes are never mixed. Nothing is renamed. A dry run and a check only read it.
+  local NAMES_FILE=$OUT/.zimsaved-names NAMES_SCHEME=1 NAMES_LINE
+  if [[ -L $NAMES_FILE ]]; then fail 1 'The names marker in the output folder is a link, so this script will not use it.'; fi
+  if [[ -e $NAMES_FILE && ! -f $NAMES_FILE ]]; then fail 1 'The names marker in the output folder is not a file.'; fi
+  if [[ -f $NAMES_FILE ]]; then
+    NAMES_LINE=''
+    if (( $(wc -c <"$NAMES_FILE" </dev/null) <= 200 )); then NAMES_LINE=$(<"$NAMES_FILE")
+    fi
+    if [[ $NAMES_LINE != 'zimsaved names scheme='[0-9](#c1,6) ]]; then
+      fail 1 'The names marker in the output folder cannot be read, so nothing was copied. Choose a new, empty folder with --out.'
+    fi
+    if [[ ${NAMES_LINE#zimsaved names scheme=} != $NAMES_SCHEME ]]; then
+      fail 1 'This folder was made by a different version of Zimsaved, so nothing was copied, to keep its names in order. Choose a new, empty folder with --out, or update this script.'
+    fi
+  elif (( ! DRY && ! VERIFY )); then
+    if print -r -- "zimsaved names scheme=$NAMES_SCHEME" >"$NAMES_FILE.$$.part" 2>/dev/null && chmod 600 "$NAMES_FILE.$$.part" 2>/dev/null \
+       && mv -- "$NAMES_FILE.$$.part" "$NAMES_FILE" 2>/dev/null; then :
+    else
+      rm -f -- "$NAMES_FILE.$$.part" 2>/dev/null
+      fail 1 'Could not write the names marker in the output folder.'
+    fi
+  fi
   for (( i=1; i<=N; i++ )); do
     sz=$A_SZ[i]
     if (( sz < 0 )); then

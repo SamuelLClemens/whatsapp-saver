@@ -2,7 +2,7 @@
 // Uses only invented bytes. The ZIP parts are also opened by Python's zipfile (python3 must be on the path).
 // Prints one line per check; exit code 3 when a check fails.
 process.env.TZ = 'UTC'; // the ZIP date fields use local time; the golden hash below was made in UTC
-import { CHUNK, createFolderWriter, createZipWriter, crc32, SaveAborted, ZIP_PART_BYTES } from '../site/js/lib/save.js';
+import { CHUNK, NAMES_MARKER, ensureNamesMarker, createFolderWriter, createZipWriter, crc32, SaveAborted, ZIP_PART_BYTES } from '../site/js/lib/save.js';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
@@ -61,6 +61,35 @@ class FakeDir {
 function walk(dir, prefix = '', out = {}) {
   for (const [n, k] of dir.kids) k.kind === 'file' ? (out[prefix + n] = sha(k.data) + ':' + k.data.length) : walk(k, prefix + n + '/', out);
   return out;
+}
+
+// ---- names marker (slice ZS-NAMES-D) ----
+{
+  const root = new FakeDir('chosen');
+  const r1 = await ensureNamesMarker(root);
+  const f = root.kids.get(NAMES_MARKER);
+  check('names marker: written into an empty folder as scheme 1', r1.scheme === 1 && r1.wrote === true && f && new TextDecoder().decode(f.data) === 'zimsaved names scheme=1\n');
+  const r2 = await ensureNamesMarker(root);
+  check('names marker: a second call reads it and writes nothing', r2.scheme === 1 && r2.wrote === false);
+  const before = walk(root);
+  await createFolderWriter(root).add('Alice/2026-11/2026-11-30 14.05.12.jpg', memSource(bytesOf(50, 3)));
+  check('names marker: the writer leaves it as it is and adds only the file', Object.keys(walk(root)).sort().join('|') === NAMES_MARKER + '|Alice/2026-11/2026-11-30 14.05.12.jpg' && walk(root)[NAMES_MARKER] === before[NAMES_MARKER]);
+  const newer = new FakeDir('newer');
+  const nf = await newer.getFileHandle(NAMES_MARKER, { create: true });
+  nf.data = enc.encode('zimsaved names scheme=2\n');
+  let err = null;
+  try { await ensureNamesMarker(newer); } catch (e) { err = e; }
+  check('names marker: a scheme this release does not know is refused (NamesSchemeError), file untouched', err && err.name === 'NamesSchemeError' && new TextDecoder().decode(nf.data) === 'zimsaved names scheme=2\n');
+  const junk = new FakeDir('junk');
+  (await junk.getFileHandle(NAMES_MARKER, { create: true })).data = enc.encode('hello');
+  err = null;
+  try { await ensureNamesMarker(junk); } catch (e) { err = e; }
+  check('names marker: unreadable text is refused', err && err.name === 'NamesSchemeError');
+  const dirAsMarker = new FakeDir('dm');
+  dirAsMarker.kids.set(NAMES_MARKER, new FakeDir(NAMES_MARKER));
+  err = null;
+  try { await ensureNamesMarker(dirAsMarker); } catch (e) { err = e; }
+  check('names marker: a folder in its place is refused', err && err.name === 'NamesSchemeError');
 }
 
 // ---- CRC-32 ----
