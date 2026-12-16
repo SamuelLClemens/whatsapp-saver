@@ -6,7 +6,7 @@
 
 import { openSqlite } from './sqlite-read.js';
 
-export class ManifestError extends Error {
+class ManifestError extends Error {
   constructor(message) {
     super(message);
     this.name = 'ManifestError';
@@ -14,7 +14,7 @@ export class ManifestError extends Error {
 }
 
 /** Where a file lives in the backup: a folder named by the first two characters of its id. */
-export function backupPathFor(fileID) {
+function backupPathFor(fileID) {
   return fileID.slice(0, 2) + '/' + fileID;
 }
 
