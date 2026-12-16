@@ -2,20 +2,21 @@
 // is pending counsel review (owner desk, 2026-12-08), so until it is signed this page says what it will be and nothing more.
 import { el, linkButton } from '../lib/dom.js';
 import { headingWithIcon } from '../lib/icons.js';
+import { T } from '../strings.js';
 
 export function render(root) {
   root.append(
-    el('h1', 'Free up space on your iPhone'),
-    el('p', 'This tool only reads your backup. It never changes, moves or deletes anything, on the Mac or on the phone.'),
+    el('h1', T.free_free_up_space_on),
+    el('p', T.free_this_tool_only_reads),
   );
   const card = el('section', null, 'card');
   card.append(
-    headingWithIcon('h2', 'Before you do anything on the phone', 'info'),
-    el('p', 'Only think about freeing up space once the check on the last screen said that every copy matches the backup. Media that was never saved to the Mac cannot be brought back.'),
-    el('p', 'The steps for freeing up space on the phone are still being prepared and have not been published. Until they are, nothing on this page asks you to delete anything.'),
+    headingWithIcon('h2', T.free_before_you_do_anything, 'info'),
+    el('p', T.free_only_think_about_freeing),
+    el('p', T.free_the_steps_for_freeing),
   );
   root.append(card);
   const actions = el('div', null, 'actions');
-  actions.append(linkButton('Back to the start', '#/', 'secondary'));
+  actions.append(linkButton(T.done_back_to_the_start, '#/', 'secondary'));
   root.append(actions);
 }

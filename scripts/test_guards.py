@@ -121,6 +121,24 @@ with tempfile.TemporaryDirectory() as td:
     put(root, "helper/w.sh", "echo a \n")
     expect("trailing space in a helper shell file is found", "whitespace" in lint_rules(root))
 
+# --- strings guard (ZS-I18N-A): a literal sentence in a screen fails; selectors, classes and strings.js references pass ---
+def strings_errs(root):
+    check.ROOT = root; check.SITE = root / "site"
+    return check.check_strings()
+
+with tempfile.TemporaryDirectory() as td:
+    root = Path(td)
+    put(root, "site/js/screens/s.js", "import { T } from '../strings.js';\nconst a = el('p', T.s_hello, 'card');\nconst b = document.querySelector('#pick-folder');\n")
+    expect("strings: references and selectors pass", strings_errs(root) == [])
+    put(root, "site/js/screens/s.js", "const a = el('p', 'Save your files now');\n")
+    expect("strings: a planted sentence fails", len(strings_errs(root)) == 1)
+    put(root, "site/js/screens/s.js", "const a = el('h1', 'Cancel');\n")
+    expect("strings: a planted single capitalised word fails", len(strings_errs(root)) == 1)
+    put(root, "site/js/screens/s.js", "const a = plural(n, 'file', 'files');\n")
+    expect("strings: plural() with literal words fails", any("plural" in e for e in strings_errs(root)))
+    put(root, "site/js/screens/s.js", "// A comment in plain English is fine\n")
+    expect("strings: a comment passes", strings_errs(root) == [])
+
 # --- claims guard (ZS-T16): planted values are built by concatenation so this file never holds a trigger term ---
 def claims_errs(root):
     check.ROOT = root; check.SITE = root / "site"

@@ -9,6 +9,7 @@ import { headingWithIcon } from '../lib/icons.js';
 import { blobSource } from '../backup/sqlite-read.js';
 import { parsePlist } from '../backup/bplist.js';
 import { openBackup, BackupFormatError, WrongPasswordError, KeybagError, DecryptError } from '../backup/decrypt.js';
+import { T } from '../strings.js';
 
 const MAX_PLIST = 16 * 1024 * 1024;
 
@@ -59,7 +60,7 @@ async function enterBackupFolder(root) {
       found.push(entry);
     } catch (_) { /* not a backup folder */ }
   }
-  if (found.length > 1) throw new PickError('This folder holds more than one backup. Choose one of the folders inside it.');
+  if (found.length > 1) throw new PickError(T.pick_this_folder_holds_more);
   return found.length === 1 ? found[0] : root;
 }
 
@@ -78,7 +79,7 @@ function fileListSource(files) {
       const i = k.indexOf('/');
       if (i > 0 && k.indexOf('/', i + 1) < 0 && k.slice(i + 1) === 'Manifest.db') hits.add(k.slice(0, i + 1));
     }
-    if (hits.size > 1) throw new PickError('This folder holds more than one backup. Choose one of the folders inside it.');
+    if (hits.size > 1) throw new PickError(T.pick_this_folder_holds_more);
     if (hits.size === 1) prefix = [...hits][0];
   }
   return {
@@ -95,36 +96,36 @@ function fileListSource(files) {
 async function isEncrypted(getRaw) {
   const plist = await getRaw('Manifest.plist');
   if (!plist) return false;
-  if (plist.size > MAX_PLIST) throw new PickError('This folder is not an iPhone backup.');
+  if (plist.size > MAX_PLIST) throw new PickError(T.pick_this_folder_is_not);
   let value;
   try {
     value = parsePlist(await plist.read(0, plist.size));
   } catch (_) {
-    throw new PickError('This folder is not an iPhone backup.');
+    throw new PickError(T.pick_this_folder_is_not);
   }
   return !!value && value.IsEncrypted === true;
 }
 
 function explain(e) {
   if (e instanceof PickError) return e.message;
-  if (e instanceof WrongPasswordError) return 'That password did not work. Type it again. It is the password you chose for the backup in Finder, not the passcode of your iPhone.';
-  if (e instanceof BackupFormatError) return 'This folder is not an iPhone backup. Choose the folder with the long name of letters and digits, the one that holds a file called Manifest.db.';
-  if (e instanceof KeybagError || e instanceof DecryptError) return 'The backup could not be unlocked. It may be damaged or unfinished. Make a new backup in Finder and try again.';
+  if (e instanceof WrongPasswordError) return T.pick_that_password_did_not;
+  if (e instanceof BackupFormatError) return T.pick_this_folder_is_not_2;
+  if (e instanceof KeybagError || e instanceof DecryptError) return T.pick_the_backup_could_not;
   if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError' || e.name === 'NotReadableError')) {
-    return 'Your browser could not read this folder. Copy the backup folder to the Desktop with Finder first, then choose the copy. The steps are in the guide.';
+    return T.pick_your_browser_could_not;
   }
-  return 'The folder could not be read. Try again, or copy the backup folder to the Desktop with Finder first.';
+  return T.pick_the_folder_could_not;
 }
 
 export function render(root) {
   clearBackup();
   session.result = null;
   root.append(
-    el('h1', 'Choose your backup folder'),
-    el('p', 'Choose the iPhone backup folder you made with Finder. The tool reads it on this computer. Nothing is uploaded.'),
+    el('h1', T.pick_choose_your_backup_folder),
+    el('p', T.pick_choose_the_iphone_backup),
   );
   const guideLink = el('p');
-  const a = el('a', 'How to make and find the backup folder');
+  const a = el('a', T.pick_how_to_make_and);
   a.href = '#/guide';
   guideLink.append(a);
   root.append(guideLink);
@@ -138,7 +139,7 @@ export function render(root) {
 
   // folder choice
   const choose = el('section', null, 'card');
-  choose.append(headingWithIcon('h2', 'Step 1: the folder', 'folder'));
+  choose.append(headingWithIcon('h2', T.pick_step_1_the_folder, 'folder'));
   const actions = el('div', null, 'actions');
   const input = document.createElement('input');
   input.type = 'file';
@@ -146,13 +147,13 @@ export function render(root) {
   input.className = 'sr-only';
   input.setAttribute('webkitdirectory', '');
   input.multiple = true;
-  const label = el('label', null, 'btn' + (typeof window.showDirectoryPicker === 'function' ? ' secondary' : ''));
+  const label = el('label', null, (typeof window.showDirectoryPicker === 'function' ? 'btn secondary' : 'btn'));
   label.htmlFor = 'folder-input';
-  label.append(el('span', typeof window.showDirectoryPicker === 'function' ? 'Choose the folder another way' : 'Choose the backup folder'));
+  label.append(el('span', typeof window.showDirectoryPicker === 'function' ? T.pick_choose_the_folder_another : T.pick_choose_the_backup_folder));
   input.addEventListener('focus', () => label.classList.add('focus'));
   input.addEventListener('blur', () => label.classList.remove('focus'));
   if (typeof window.showDirectoryPicker === 'function') {
-    const pick = button('Choose the backup folder');
+    const pick = button(T.pick_choose_the_backup_folder);
     pick.id = 'pick-folder';
     pick.addEventListener('click', onPickHandle);
     actions.append(pick);
@@ -160,7 +161,7 @@ export function render(root) {
   actions.append(input, label);
   choose.append(actions);
   if (typeof window.showDirectoryPicker !== 'function') {
-    choose.append(el('p', 'Your browser will ask you to allow reading the folder. It only reads. It does not upload anything.', 'hint'));
+    choose.append(el('p', T.pick_your_browser_will_ask, 'hint'));
   }
   root.append(choose, status, alert);
 
@@ -168,11 +169,11 @@ export function render(root) {
   const pwBox = el('section', null, 'card');
   pwBox.hidden = true;
   pwBox.id = 'password-box';
-  pwBox.append(headingWithIcon('h2', 'Step 2: the backup password', 'lock'));
-  pwBox.append(el('p', 'This backup is protected with a password. Type the one you chose in Finder. It is used on this computer only. It is not stored: the box is emptied when you press the button, and nothing is written to the browser or sent anywhere.'));
+  pwBox.append(headingWithIcon('h2', T.pick_step_2_the_backup, 'lock'));
+  pwBox.append(el('p', T.pick_this_backup_is_protected));
   const form = document.createElement('form');
   form.noValidate = true;
-  const pwLabel = el('label', 'Backup password', 'field-label');
+  const pwLabel = el('label', T.pick_backup_password, 'field-label');
   pwLabel.htmlFor = 'backup-password';
   const pw = document.createElement('input');
   pw.type = 'password';
@@ -180,7 +181,7 @@ export function render(root) {
   pw.autocomplete = 'off';
   pw.autocapitalize = 'off';
   pw.spellcheck = false;
-  const go = el('button', 'Unlock the backup', 'btn');
+  const go = el('button', T.pick_unlock_the_backup, 'btn');
   go.type = 'submit';
   go.id = 'unlock';
   form.append(pwLabel, pw, el('div', null, 'actions'));
@@ -189,7 +190,7 @@ export function render(root) {
   const wait = el('div');
   wait.hidden = true;
   const bar = document.createElement('progress');
-  bar.setAttribute('aria-label', 'Checking the password');
+  bar.setAttribute('aria-label', T.pick_checking_the_password);
   const waitText = el('p');
   waitText.setAttribute('role', 'status');
   const ticker = el('p', null, 'hint');
@@ -213,11 +214,11 @@ export function render(root) {
     folderName = name;
     setMessage(alert, '');
     pwBox.hidden = true;
-    setMessage(status, 'Looking at the folder.');
+    setMessage(status, T.pick_looking_at_the_folder);
     try {
-      if (!(await getRaw('Manifest.db'))) throw new PickError('This folder is not an iPhone backup. Choose the folder with the long name of letters and digits, the one that holds a file called Manifest.db.');
+      if (!(await getRaw('Manifest.db'))) throw new PickError(T.pick_this_folder_is_not_2);
       if (await isEncrypted(getRaw)) {
-        setMessage(status, 'This backup has a password.');
+        setMessage(status, T.pick_this_backup_has_a);
         pwBox.hidden = false;
         pw.focus();
         return;
@@ -239,16 +240,16 @@ export function render(root) {
     let estimate = 0;
     const timer = setInterval(() => {
       const s = Math.round((performance.now() - t0) / 1000);
-      ticker.textContent = estimate ? 'Waiting for ' + s + ' seconds' : '';
+      ticker.textContent = estimate ? T.pick_waiting_for + s + T.common_seconds : '';
     }, 1000);
     const onProgress = (ev) => {
       if (ev.stage === 'stretching') {
         estimate = Math.max(1, Math.round((ev.estimatedMs || 0) / 1000));
-        waitText.textContent = 'Checking the password. This is slow on purpose: about ' + estimate + ' seconds, or longer. Please keep this page open.';
-      } else if (ev.stage === 'stretched') waitText.textContent = 'Password accepted. Opening the backup.';
-      else if (ev.stage === 'unwrapping' && gate()) waitText.textContent = 'Opening the keys: ' + ev.done + ' of ' + ev.total + '.';
-      else if (ev.stage === 'manifest') waitText.textContent = 'Reading the list of files.';
-      else if (ev.stage === 'ready') waitText.textContent = 'Found ' + plural(ev.files, 'file', 'files') + ' to look at.';
+        waitText.textContent = T.pick_checking_the_password_this + estimate + T.pick_seconds_or_longer_please;
+      } else if (ev.stage === 'stretched') waitText.textContent = T.pick_password_accepted_opening_the;
+      else if (ev.stage === 'unwrapping' && gate()) waitText.textContent = T.pick_opening_the_keys + ev.done + T.common_of + ev.total + '.';
+      else if (ev.stage === 'manifest') waitText.textContent = T.pick_reading_the_list_of;
+      else if (ev.stage === 'ready') waitText.textContent = T.pick_found + plural(ev.files, T.common_file, T.common_files) + T.pick_to_look_at;
     };
     try {
       const backup = await openBackup(rawSource, password, { onProgress });
@@ -286,7 +287,7 @@ export function render(root) {
     try {
       handle = await window.showDirectoryPicker({ mode: 'read' });
     } catch (e) {
-      if (e && e.name === 'AbortError') setMessage(status, 'No folder was chosen.');
+      if (e && e.name === 'AbortError') setMessage(status, T.pick_no_folder_was_chosen);
       else failure(e);
       return;
     }
@@ -302,7 +303,7 @@ export function render(root) {
     const files = input.files;
     if (!files || files.length === 0) {
       setMessage(status, '');
-      setMessage(alert, 'Your browser gave no files from that folder. If you chose a folder inside your Library folder, copy it to the Desktop with Finder first and choose the copy. The steps are in the guide.', 'error');
+      setMessage(alert, T.pick_your_browser_gave_no, 'error');
       return;
     }
     try {
@@ -316,6 +317,6 @@ export function render(root) {
   });
 
   const back = el('div', null, 'actions');
-  back.append(linkButton('Back to the guide', '#/guide', 'secondary'));
+  back.append(linkButton(T.pick_back_to_the_guide, '#/guide', 'secondary'));
   root.append(back);
 }

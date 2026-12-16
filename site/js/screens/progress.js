@@ -6,13 +6,14 @@ import { headingWithIcon } from '../lib/icons.js';
 import { listChatMedia, proposeOutputNames } from '../backup/chat-media.js';
 import { canPickFolder, chooseFolderWriter, ensureNamesMarker, createZipWriter, ZIP_PART_BYTES, SaveAborted } from '../lib/save.js';
 import { verifyFolder } from '../lib/report.js';
+import { T } from '../strings.js';
 
 const KINDS = [
-  { id: 'photo', label: 'Photos', on: true },
-  { id: 'video', label: 'Videos', on: true },
-  { id: 'audio', label: 'Voice notes and audio', on: true },
-  { id: 'document', label: 'Documents', on: true },
-  { id: 'other', label: 'Other files', on: false },
+  { id: 'photo', label: T.progress_photos, on: true },
+  { id: 'video', label: T.progress_videos, on: true },
+  { id: 'audio', label: T.progress_voice_notes_and_audio, on: true },
+  { id: 'document', label: T.progress_documents, on: true },
+  { id: 'other', label: T.progress_other_files, on: false },
 ];
 const BAR_MS = 250;   // how often the bar moves
 const LIVE_MS = 3000; // how often the spoken progress line changes
@@ -30,11 +31,11 @@ export function render(root) {
     location.hash = '#/pick';
     return;
   }
-  root.append(el('h1', 'Looking for your media'));
+  root.append(el('h1', T.progress_looking_for_your_media));
   const wait = el('div');
   const bar = document.createElement('progress');
-  bar.setAttribute('aria-label', 'Reading the backup');
-  const text = el('p', 'Reading the list of files in the backup. A big backup can take a few minutes.');
+  bar.setAttribute('aria-label', T.progress_reading_the_backup);
+  const text = el('p', T.progress_reading_the_list_of);
   text.setAttribute('role', 'status');
   wait.append(bar, text);
   root.append(wait);
@@ -46,18 +47,18 @@ export function render(root) {
       if (render.current !== token) return;
       session.listing = listing;
       wait.remove();
-      root.querySelector('h1').textContent = 'Choose what to save';
+      root.querySelector('h1').textContent = T.progress_choose_what_to_save;
       showChoice(root, listing);
     },
     () => {
       if (render.current !== token) return;
       wait.remove();
-      root.querySelector('h1').textContent = 'No chat media found';
+      root.querySelector('h1').textContent = T.progress_no_chat_media_found;
       const m = el('p');
-      setMessage(m, 'This backup does not seem to hold chat-app data, or it could not be read. Check that the chat app is installed on this iPhone and that the backup has finished.', 'error');
+      setMessage(m, T.progress_this_backup_does_not, 'error');
       m.setAttribute('role', 'alert');
       const a = el('div', null, 'actions');
-      a.append(linkButton('Choose another folder', '#/pick'));
+      a.append(linkButton(T.progress_choose_another_folder, '#/pick'));
       root.append(m, a);
     },
   );
@@ -75,20 +76,20 @@ function showChoice(root, listing) {
     t.bytes += it.size;
   }
 
-  root.append(el('p', 'Folder: ' + session.folderName + (session.backup.encrypted ? ' (password protected)' : '')));
+  root.append(el('p', T.progress_folder + session.folderName + (session.backup.encrypted ? T.progress_password_protected : '')));
   if (listing.warnings.length) {
     // The chat database's newest part (its write-ahead log) could not be read, or is not in the
     // backup at all (docs/wal.md). Either way the list may be short, so say it plainly.
     const w = el('p');
     w.id = 'wal-warning';
     setMessage(w, listing.stats.wal === 'absent'
-      ? 'This backup does not include the file where the chat app keeps its newest messages, so media from recent days may be missing from this list. Making a new backup with Finder and choosing the new folder may help. You can still save what is listed here.'
-      : 'Some of the newest messages in this backup could not be read, so media from recent days may be missing from this list. To get them, make a new backup with Finder and choose the new folder. You can still save what is listed here.', 'error');
+      ? T.progress_this_backup_does_not_2
+      : T.progress_some_of_the_newest, 'error');
     w.setAttribute('role', 'alert');
     root.append(w);
   }
   const card = el('section', null, 'card');
-  card.append(headingWithIcon('h2', 'What was found', 'folder'));
+  card.append(headingWithIcon('h2', T.progress_what_was_found, 'folder'));
   const rows = el('ul', null, 'kinds');
   const boxes = {};
   for (const k of KINDS) {
@@ -102,7 +103,7 @@ function showChoice(root, listing) {
     box.dataset.kind = k.id;
     boxes[k.id] = box;
     label.append(box, el('span', k.label, 'kind-name'),
-      el('span', plural(total[k.id].n, 'file', 'files') + ', ' + fmtBytes(total[k.id].bytes), 'kind-count'));
+      el('span', plural(total[k.id].n, T.common_file, T.common_files) + ', ' + fmtBytes(total[k.id].bytes), 'kind-count'));
     li.append(label);
     rows.append(li);
   }
@@ -111,9 +112,9 @@ function showChoice(root, listing) {
 
   const notes = [];
   const unsorted = items.filter((i) => i.date === null).length;
-  if (unsorted) notes.push(plural(unsorted, 'file', 'files') + ' cannot be matched to a chat. They go in a folder called Unsorted.');
+  if (unsorted) notes.push(plural(unsorted, T.common_file, T.common_files) + T.progress_cannot_be_matched_to);
   if (listing.missing.length) {
-    notes.push(plural(listing.missing.length, 'file is', 'files are') + ' listed by the chat app but not in the backup. They were probably deleted from the phone or never downloaded, and cannot be saved.');
+    notes.push(plural(listing.missing.length, T.progress_file_is, T.progress_files_are) + T.progress_listed_by_the_chat);
   }
   if (notes.length) {
     const n = el('section', null, 'note');
@@ -126,18 +127,18 @@ function showChoice(root, listing) {
   root.append(summary);
 
   const how = el('section', null, 'card');
-  how.append(headingWithIcon('h2', 'Where the files go', 'pick'));
+  how.append(headingWithIcon('h2', T.progress_where_the_files_go, 'pick'));
   if (canPickFolder()) {
-    how.append(el('p', 'When you press Save, your browser asks you to choose a folder. Make a new empty folder first, for example "Zimsaved media" on your Desktop, and choose it. The files go in one folder per chat, then one folder per month. Nothing in your backup is changed.'));
+    how.append(el('p', T.progress_when_you_press_save));
   } else {
-    how.append(el('p', 'Your browser cannot write into a folder, so the files are downloaded as ZIP files of about ' + Math.round(ZIP_PART_BYTES / (1024 * 1024)) + ' MB each, one after another. Your browser may ask whether this page may download several files: say yes. Open each ZIP when it has finished.'));
+    how.append(el('p', T.progress_your_browser_cannot_write + Math.round(ZIP_PART_BYTES / (1024 * 1024)) + T.progress_mb_each_one_after));
   }
   root.append(how);
 
   const actions = el('div', null, 'actions');
-  const save = button('Save');
+  const save = button(T.progress_save);
   save.id = 'save';
-  const back = linkButton('Choose another folder', '#/pick', 'secondary');
+  const back = linkButton(T.progress_choose_another_folder, '#/pick', 'secondary');
   actions.append(save, back);
   root.append(actions);
   const problem = el('p');
@@ -159,8 +160,8 @@ function showChoice(root, listing) {
   }
   function refresh() {
     const s = selected();
-    summary.textContent = s.idx.length === 0 ? 'Nothing is ticked.' : plural(s.idx.length, 'file', 'files') + ' will be saved, ' + fmtBytes(s.bytes) + '.';
-    save.textContent = s.idx.length === 0 ? 'Save' : 'Save ' + plural(s.idx.length, 'file', 'files');
+    summary.textContent = s.idx.length === 0 ? T.progress_nothing_is_ticked : plural(s.idx.length, T.common_file, T.common_files) + T.progress_will_be_saved + fmtBytes(s.bytes) + '.';
+    save.textContent = s.idx.length === 0 ? T.progress_save : T.progress_save_2 + plural(s.idx.length, T.common_file, T.common_files);
     save.disabled = s.idx.length === 0;
   }
   for (const id of Object.keys(boxes)) boxes[id].addEventListener('change', refresh);
@@ -174,16 +175,16 @@ function showChoice(root, listing) {
     try {
       writer = canPickFolder() ? await chooseFolderWriter() : createZipWriter();
     } catch (e) {
-      if (e && e.name === 'AbortError') setMessage(problem, 'No folder was chosen. Press Save again when you are ready.');
-      else setMessage(problem, 'Your browser did not allow that folder. Make a new empty folder (for example on the Desktop) and choose it.', 'error');
+      if (e && e.name === 'AbortError') setMessage(problem, T.progress_no_folder_was_chosen);
+      else setMessage(problem, T.progress_your_browser_did_not, 'error');
       return;
     }
     if (writer.kind === 'folder') {
       try {
         await ensureNamesMarker(writer.root);
       } catch (e) {
-        if (e && e.name === 'NamesSchemeError') setMessage(problem, 'This folder was made by a different version of Zimsaved, so nothing was saved, to keep its names in order. Choose a new empty folder, or update this page and try again.', 'error');
-        else setMessage(problem, 'Your browser did not allow that folder. Make a new empty folder (for example on the Desktop) and choose it.', 'error');
+        if (e && e.name === 'NamesSchemeError') setMessage(problem, T.progress_this_folder_was_made, 'error');
+        else setMessage(problem, T.progress_your_browser_did_not, 'error');
         return;
       }
     }
@@ -193,9 +194,9 @@ function showChoice(root, listing) {
 
 async function run(root, writer, sel, items, names) {
   root.replaceChildren();
-  root.append(el('h1', 'Saving your files'));
+  root.append(el('h1', T.progress_saving_your_files));
   const bar = document.createElement('progress');
-  bar.setAttribute('aria-label', 'Files saved');
+  bar.setAttribute('aria-label', T.progress_files_saved);
   bar.max = sel.idx.length;
   bar.value = 0;
   const live = el('p');
@@ -203,15 +204,15 @@ async function run(root, writer, sel, items, names) {
   live.setAttribute('aria-live', 'polite');
   const detail = el('p', null, 'hint');
   detail.setAttribute('aria-hidden', 'true');
-  const cancel = button('Cancel', 'secondary');
+  const cancel = button(T.progress_cancel, 'secondary');
   cancel.id = 'cancel';
-  root.append(bar, live, detail, el('p', 'Keep this page open until it says it is finished. You can cancel at any time; what is saved stays saved.'), cancel);
+  root.append(bar, live, detail, el('p', T.progress_keep_this_page_open), cancel);
 
   const ctl = new AbortController();
   const result = { saved: 0, skipped: 0, failed: 0, cancelled: false, total: sel.idx.length, bytes: 0, reasons: {}, kind: writer.kind, folderName: '', parts: 0, verify: null };
   const handled = []; // { path, backupPath } of every file now in the folder, for the check at the end
   const stop = () => ctl.abort();
-  cancel.addEventListener('click', () => { cancel.disabled = true; live.textContent = 'Stopping.'; stop(); });
+  cancel.addEventListener('click', () => { cancel.disabled = true; live.textContent = T.progress_stopping; stop(); });
   const leave = () => ctl.abort(); // leaving this page ends the run
   const warn = (ev) => { ev.preventDefault(); ev.returnValue = ''; };
   window.addEventListener('hashchange', leave, { once: true });
@@ -225,10 +226,10 @@ async function run(root, writer, sel, items, names) {
   function paint(force) {
     if (barGate(force)) {
       bar.value = done;
-      detail.textContent = fmtCount(done) + ' of ' + fmtCount(result.total) + ' files, ' + fmtBytes(doneBytes) + ' of ' + fmtBytes(totalBytes);
+      detail.textContent = fmtCount(done) + T.common_of + fmtCount(result.total) + T.progress_files + fmtBytes(doneBytes) + T.common_of + fmtBytes(totalBytes);
     }
     if (liveGate(force)) {
-      live.textContent = 'Handled ' + fmtCount(done) + ' of ' + fmtCount(result.total) + ' files.' + (result.failed ? ' ' + plural(result.failed, 'problem', 'problems') + '.' : '');
+      live.textContent = T.progress_handled + fmtCount(done) + T.common_of + fmtCount(result.total) + T.common_files_dot + (result.failed ? ' ' + plural(result.failed, T.common_problem, T.common_problems) + '.' : '');
     }
   }
   paint(true);
@@ -262,22 +263,22 @@ async function run(root, writer, sel, items, names) {
     result.cancelled = ctl.signal.aborted;
     if (result.cancelled) writer.abort();
     else {
-      live.textContent = 'Finishing.';
+      live.textContent = T.progress_finishing;
       const f = await writer.finish();
       result.folderName = f.folderName || '';
       result.parts = f.parts || 0;
       if (writer.kind === 'folder' && handled.length) {
         // Read every copy again from the disk and from the backup and compare (docs/PLAN.md, ZS-DEL1).
-        root.querySelector('h1').textContent = 'Checking your copies';
-        bar.setAttribute('aria-label', 'Copies checked');
+        root.querySelector('h1').textContent = T.progress_checking_your_copies;
+        bar.setAttribute('aria-label', T.progress_copies_checked);
         bar.max = handled.length;
         bar.value = 0;
-        live.textContent = 'Reading every saved file again and comparing it with the backup.';
+        live.textContent = T.progress_reading_every_saved_file;
         try {
           result.verify = await verifyFolder(writer.root, handled, {
             signal: ctl.signal,
             getSource: session.backup.getSource,
-            onProgress: (n, of) => { bar.value = n; detail.textContent = fmtCount(n) + ' of ' + fmtCount(of) + ' files checked'; },
+            onProgress: (n, of) => { bar.value = n; detail.textContent = fmtCount(n) + T.common_of + fmtCount(of) + T.common_files_checked; },
           });
         } catch (e) {
           result.verify = { checked: handled.length, ok: 0, mismatched: 0, unreadable: 0, reportWritten: false, stopped: true };
