@@ -135,15 +135,15 @@ class Run:
     def text(self, sel):
         return self.c.value("__t.text(%s)" % json.dumps(sel))
 
-    def wait_downloads(self, want, timeout=60):
+    def wait_downloads(self, want, timeout=60, pattern="*.zip"):
         end = time.time() + timeout
         while time.time() < end:
-            done = sorted(self.downloads.glob("*.zip"))
+            done = sorted(self.downloads.glob(pattern))
             if len(done) >= want and not list(self.downloads.glob("*.crdownload")):
                 self.c.sleep(300)
-                return sorted(self.downloads.glob("*.zip"))
+                return sorted(self.downloads.glob(pattern))
             self.c.sleep(300)
-        return sorted(self.downloads.glob("*.zip"))
+        return sorted(self.downloads.glob(pattern))
 
 
 def seed(run):
@@ -252,6 +252,77 @@ def flow_folder(run, label, inn, out, exp_tree, password=None, expect_saved=None
     return got
 
 
+def pressed_states(run, tag):
+    """ZS-UX2: a button looks different when pressed (forced :active through DevTools) and shows a focus ring."""
+    c = run.c
+    c.call("DOM.enable")
+    c.call("CSS.enable")
+    root = c.call("DOM.getDocument", depth=1)["root"]["nodeId"]
+    probe = "(el) => { const s = getComputedStyle(el); return [s.transform, s.filter, s.backgroundColor, s.borderTopColor].join('|'); }"
+    for sel in ("a.btn:not(.secondary)", "a.btn.secondary"):
+        node = c.call("DOM.querySelector", nodeId=root, selector=sel).get("nodeId")
+        if not node:
+            check("%s: a button matching %s is on the page" % (tag, sel), False)
+            continue
+        obj = c.call("DOM.resolveNode", nodeId=node)["object"]["objectId"]
+        def style():
+            return c.call("Runtime.callFunctionOn", objectId=obj, functionDeclaration="function() { return (%s)(this); }" % probe, returnByValue=True)["result"]["value"]
+        rest = style()
+        c.call("CSS.forcePseudoState", nodeId=node, forcedPseudoClasses=["active"])
+        pressed = style()
+        c.call("CSS.forcePseudoState", nodeId=node, forcedPseudoClasses=["hover"])
+        hover = style()
+        c.call("CSS.forcePseudoState", nodeId=node, forcedPseudoClasses=[])
+        check("%s: %s looks different when pressed (%s)" % (tag, sel, pressed), pressed != rest and pressed != hover, (rest, pressed))
+
+
+def next_month_utc(today):
+    import calendar
+    y, m = (today.year + 1, 1) if today.month == 12 else (today.year, today.month + 1)
+    return today.replace(year=y, month=m, day=min(today.day, calendar.monthrange(y, m)[1]))
+
+
+def ux2_done(run, label, proven):
+    """ZS-UX2: the done screen shows three next steps; the reminder file is made in the page."""
+    import datetime
+    r = run
+    check(label + ": the done screen shows three next steps",
+          r.c.value("[...document.querySelectorAll('#next-steps h3')].map(h => h.textContent).join('|')") == "1. Check your copy|2. Free up the phone|3. Save again next month")
+    has_link = r.c.value("!!document.querySelector('#step-free a[href=\"#/free-up\"]')")
+    check(label + ": 'free up the phone' link " + ("is offered after a proven check" if proven else "is NOT offered when the copies are not proven"), has_link is proven, has_link)
+    icons = r.c.value("document.querySelectorAll('#next-steps h3 svg[aria-hidden=true]').length")
+    check(label + ": each next step has an icon", icons == 3, icons)
+    for f in r.downloads.glob("*.ics"):
+        f.unlink()
+    check(label + ": the reminder button exists and is named", r.c.value("(() => { const b = document.getElementById('remind'); return !!b && b.tagName === 'BUTTON' && b.textContent.includes('reminder'); })()") is True)
+    r.click("#remind")
+    got = r.wait_downloads(1, 15, "*.ics")
+    check(label + ": the reminder was downloaded as zimsaved-reminder.ics", [g.name for g in got] == ["zimsaved-reminder.ics"], [g.name for g in got])
+    if not got:
+        return
+    raw = got[0].read_bytes()
+    txt = raw.decode("utf-8")
+    today = datetime.datetime.now(datetime.timezone.utc).date()
+    want = next_month_utc(today).strftime("%Y%m%d")
+    check(label + ": the .ics is a calendar with CRLF line ends and an all-day date one month ahead (%s)" % want,
+          txt.startswith("BEGIN:VCALENDAR\r\n") and txt.endswith("END:VCALENDAR\r\n") and "\n" not in txt.replace("\r\n", "") and ("DTSTART;VALUE=DATE:" + want) in txt, txt[:300])
+    check(label + ": the .ics holds no address, no folder name and no backup data", "http" not in txt.lower() and "in-plain" not in txt and "out-a" not in txt, txt[:300])
+    check(label + ": a message says the reminder was handed to the browser", "handed to your browser" in (r.text("#next-steps .msg") or ""))
+
+
+def ux2_guide(run, tag):
+    """ZS-UX2: every numbered step of the guide has a picture; the pictures are decorative."""
+    run.go("#/guide")
+    run.until("document.querySelectorAll('ol.steps li').length > 0", 10)
+    n = run.c.value("document.querySelectorAll('ol.steps > li').length")
+    pics = run.c.value("document.querySelectorAll('ol.steps > li .step-pic svg.ic-big[aria-hidden=true]').length")
+    check(tag + ": the guide has 12 numbered steps and a picture for each (%s steps, %s pictures)" % (n, pics), n == 12 and pics == n, (n, pics))
+    plain = run.c.value("document.querySelectorAll('ol:not(.steps) > li').length")
+    check(tag + ": no numbered step on the guide is left without a picture", plain == 0, plain)
+    outside = run.c.value("[...document.querySelectorAll('svg')].filter(s => s.getAttribute('aria-hidden') !== 'true').length")
+    check(tag + ": every drawing is hidden from screen readers (the words say the same)", outside == 0, outside)
+
+
 def main():
     SHOTS.mkdir(parents=True, exist_ok=True)
     for f in ("fixture-out/expected.json", "fixture-out-enc/expected.json"):
@@ -290,7 +361,14 @@ def main():
         check("list: counts per kind match the fixture", all(rows[k][1].startswith("%d file" % n) for k, n in kinds.items()), rows)
         check("list: photos, videos, voice notes, documents ticked; other files not", [rows[k][0] for k in ("photo", "video", "audio", "document", "other")] == [True, True, True, True, False], rows)
         check("list: the picker was asked for read, then readwrite later", run.c.value("JSON.stringify(__t.picks)") == '["read"]')
+        ux2_guide(run, "guide")
+        run.go("#/")
+        run.until("document.querySelector(\"a.btn[href='#/guide']\")", 10)
+        pressed_states(run, "home")
+        run.go("#/free-up")
+        check("free-up guide: has one h1 and gives no delete steps", run.until("document.querySelectorAll('h1').length === 1", 10) and "Free up space" in run.text("h1") and not run.c.value("/\\b(tap|press|choose|select) (delete|remove)/i.test(document.body.innerText)"))
         got = flow_folder(run, "plain run", "in-plain", "out-a", tree_plain)
+        ux2_done(run, "plain run", True)
         check("plain run: the writer picker was asked for readwrite", run.c.value("JSON.stringify(__t.picks.slice(-1))") == '["readwrite"]')
 
         # 2 second run over the same folder
@@ -321,6 +399,7 @@ def main():
         note = run.text("#copy-check") or ""
         check("same-size different file: the done screen says one file does not match and the copies are not proven",
               "1 file does not match the backup (1 different, 0 that could not be read)" in note and "not proven" in note and "Every one matches" not in note, note[:300])
+        ux2_done(run, "unproven copy", False)
         rep = json.loads(run.c.value("__t.report('out-d').then(JSON.stringify)", wait=True))
         rest = {k: v for k, v in tree_plain.items() if k != some}
         check("same-size different file: the report lists every other file and leaves this one out", rep == report_for(rest), (rep or "none")[:200])
@@ -500,7 +579,7 @@ def main():
 
 
 def shots(run):
-    variants = [(375, "light"), (375, "dark"), (1440, "light"), (1440, "dark")]
+    variants = [(375, "light"), (375, "dark"), (1280, "light"), (1440, "light"), (1440, "dark")]
     rows = []
     for width, scheme in variants:
         run.c.call("Emulation.setDeviceMetricsOverride", width=width, height=900, deviceScaleFactor=1, mobile=False)
@@ -520,6 +599,7 @@ def shots(run):
             ov = run.c.value("__t.overflow()")
             rows.append((name, tag, hidden, ov))
         snap("1-home")
+        pressed_states(run, "home " + tag)
         run.go("#/guide"); run.until("document.querySelector('h1')"); snap("2-guide")
         run.go("#/pick"); run.until("document.querySelector('#pick-folder')"); snap("3-pick")
         run.set_up("in-notbackup", "out-s")
@@ -539,7 +619,7 @@ def shots(run):
         run.set_up("in-enc", "out-s-" + tag, 0)
         run.click("a.btn[href='#/progress']"); reach_progress(run); save_and_wait(run); snap("10-done")
     bad = [r for r in rows if r[2] is not False or r[3] != 0]
-    check("screens: %d screenshots (10 screens x 4 variants) in %s" % (len(rows), SHOTS), len(rows) == 40, len(rows))
+    check("screens: %d screenshots (10 screens x 5 variants) in %s" % (len(rows), SHOTS), len(rows) == 50, len(rows))
     check("screens: document.hidden is false and no box leaves the window sideways in any of them", not bad, bad[:6])
 
 

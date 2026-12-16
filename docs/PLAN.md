@@ -374,6 +374,7 @@ slice: local guards, one push, PR, merge on green, then re-score the criterion t
 | 5 | ZS-XBROWSER | WebKit and Firefox run of the flow and ZIP tests, Lighthouse in CI. Needs the owner's yes on a CI-only test tool | Flow passes in 3 engines; Lighthouse accessibility 95 or more on each screen | C2, C6, C9 |
 | 6 | ZS-NAMES (HELD, see `docs/HANDOFF.md`: renaming breaks resume of earlier output), ZS-I18N-A (after the language decision) | Helper and web agree on `?`, `"` and numbering; move all strings to one file (no new language) | Route lists identical on the fixture; zero literal English in screens | C13, C8 |
 | 7 | ZS-DEL2 | "Free up the phone" page after the copy check passes. Needs owner OK on texts and counsel on wording | As in the delete-after-copy list | C7 |
+| 8 | ZS-UX2 (shipped 2026-12-16) | Icons and a picture on each guide step, pressed and focus states, end screen with three next steps (check the copy, free up the phone link, calendar file). Measured in `docs/MEASURE-2026-12-14.md`; C12 9, C15 7. Wording about the phone is with counsel (owner desk). ZS-DEL2 still needs the steps themselves | Flow 122, a11y 228 | C12, C15 |
 
 Behind the owner (code cannot lift these; the ceilings below hold until the owner acts):
 - ZS-REAL, the first run on the owner's own backup: C7 5 to 8, C14 6 to 8, C16 7 to 9.

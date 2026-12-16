@@ -1,5 +1,8 @@
 // Done screen: what was saved, skipped and failed, where the files are, what to do next.
-import { el, list, linkButton, plural, fmtBytes, OTHERS_NOTE, LOCAL_NOTE } from '../lib/dom.js';
+import { el, list, button, linkButton, setMessage, plural, fmtBytes, OTHERS_NOTE, LOCAL_NOTE } from '../lib/dom.js';
+import { icon, headingWithIcon } from '../lib/icons.js';
+import { makeIcs, ICS_NAME } from '../lib/ics.js';
+import { downloadBlob } from '../lib/save.js';
 import { session, clearBackup } from '../lib/session.js';
 import { REPORT_NAME } from '../lib/report.js';
 
@@ -23,7 +26,7 @@ export function render(root) {
     : 'Your chat media is saved.'));
 
   const card = el('section', null, 'card');
-  card.append(el('h2', 'The numbers'));
+  card.append(headingWithIcon('h2', 'The numbers', 'check'));
   const dl = el('dl', null, 'stats');
   const add = (k, v, id) => {
     const dt = el('dt', k);
@@ -70,7 +73,7 @@ export function render(root) {
   }
 
   const where = el('section', null, 'card');
-  where.append(el('h2', 'Where the files are'));
+  where.append(headingWithIcon('h2', 'Where the files are', 'folder'));
   if (r.kind === 'folder') {
     where.append(el('p', 'In the folder you chose' + (r.folderName ? ', "' + r.folderName + '"' : '') + '. Inside it there is one folder per chat, and in each chat one folder per month.'));
   } else {
@@ -80,16 +83,60 @@ export function render(root) {
   }
   root.append(where);
 
-  const next = el('section', null, 'card');
-  next.append(el('h2', 'What to do next'));
-  const steps = ['Open the folder and look through a few photos and videos to check them.'];
-  if (r.kind === 'folder') steps.push('You can run the tool again on the same backup and the same folder. Files that are already there are skipped, so it carries on where it stopped.');
-  steps.push('If you made a copy of the backup on the Desktop, move it to the Bin when you are done. It holds a copy of everything on your phone.');
-  steps.push('Your iPhone and your backup were not changed.');
-  steps.push(OTHERS_NOTE);
-  steps.push(LOCAL_NOTE);
-  next.append(list('ul', steps));
+  // ZS-UX2: three next steps. "Free up the phone" is offered only after every copy was read back and matched.
+  // The wording about the phone is pending counsel review (owner desk, 2026-12-08); the page it links to gives no delete steps.
+  const proven = !stopped && !!v && !v.stopped && v.checked > 0 && v.ok === v.checked && r.failed === 0;
+  const next = el('section', null, 'next');
+  next.id = 'next-steps';
+  next.append(el('h2', 'Three next steps'));
+
+  const s1 = el('div', null, 'card next-step');
+  s1.append(headingWithIcon('h3', '1. Check your copy', 'verify'));
+  s1.append(el('p', proven
+    ? 'The check above matched every file. Open the folder anyway and look through a few photos and videos, so you know what you have.'
+    : 'Open the folder and look through a few photos and videos. This page could not prove every copy, so do not rely on them yet.'));
+  next.append(s1);
+
+  const s2 = el('div', null, 'card next-step');
+  s2.id = 'step-free';
+  s2.append(headingWithIcon('h3', '2. Free up the phone', 'space'));
+  if (proven) {
+    s2.append(el('p', 'Once you are sure the copy is complete, you may want room on the phone again. Read the guide first. This tool never changes your phone.'));
+    s2.append(linkButton('Read the guide: free up the phone', '#/free-up', 'secondary'));
+  } else {
+    s2.append(el('p', 'Not yet. Free up space on the phone only after every copy has been checked and matches.'));
+  }
+  next.append(s2);
+
+  const s3 = el('div', null, 'card next-step');
+  s3.id = 'step-again';
+  s3.append(headingWithIcon('h3', '3. Save again next month', 'calendar'));
+  s3.append(el('p', 'New chats and photos arrive all the time. Download a reminder for the same day next month and open it to add it to your calendar. It is made on this page and holds no information about your backup.'));
+  const remind = button('Download the reminder (.ics)', 'secondary');
+  remind.id = 'remind';
+  remind.prepend(icon('calendar'));
+  const remindMsg = el('p', null, 'msg');
+  remindMsg.setAttribute('role', 'status');
+  remindMsg.hidden = true;
+  remind.addEventListener('click', () => {
+    const uid = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2));
+    downloadBlob(new Blob([makeIcs(new Date(), uid)], { type: 'text/calendar' }), ICS_NAME, 1000);
+    setMessage(remindMsg, 'The reminder "' + ICS_NAME + '" was handed to your browser as a download. Look in your Downloads folder and open it to add it to your calendar.', 'ok');
+  });
+  s3.append(remind, remindMsg);
+  next.append(s3);
   root.append(next);
+
+  const know = el('section', null, 'card');
+  know.append(headingWithIcon('h2', 'Good to know', 'info'));
+  const notes = [];
+  if (r.kind === 'folder') notes.push('You can run the tool again on the same backup and the same folder. Files that are already there are skipped, so it carries on where it stopped.');
+  notes.push('If you made a copy of the backup on the Desktop, move it to the Bin when you are done. It holds a copy of everything on your phone.');
+  notes.push('Your iPhone and your backup were not changed.');
+  notes.push(OTHERS_NOTE);
+  notes.push(LOCAL_NOTE);
+  know.append(list('ul', notes));
+  root.append(know);
 
   const actions = el('div', null, 'actions');
   if (stopped && session.backup) actions.append(linkButton('Go back and save the rest', '#/progress'));

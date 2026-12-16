@@ -2,6 +2,7 @@
 // Names and content are only passed on to the writer in lib/save.js. Counts are the only thing kept.
 import { el, button, linkButton, setMessage, makeThrottle, fmtBytes, fmtCount, plural } from '../lib/dom.js';
 import { session, clearBackup } from '../lib/session.js';
+import { headingWithIcon } from '../lib/icons.js';
 import { listChatMedia, proposeOutputNames } from '../backup/chat-media.js';
 import { canPickFolder, chooseFolderWriter, createZipWriter, ZIP_PART_BYTES, SaveAborted } from '../lib/save.js';
 import { verifyFolder } from '../lib/report.js';
@@ -87,7 +88,7 @@ function showChoice(root, listing) {
     root.append(w);
   }
   const card = el('section', null, 'card');
-  card.append(el('h2', 'What was found'));
+  card.append(headingWithIcon('h2', 'What was found', 'folder'));
   const rows = el('ul', null, 'kinds');
   const boxes = {};
   for (const k of KINDS) {
@@ -125,7 +126,7 @@ function showChoice(root, listing) {
   root.append(summary);
 
   const how = el('section', null, 'card');
-  how.append(el('h2', 'Where the files go'));
+  how.append(headingWithIcon('h2', 'Where the files go', 'pick'));
   if (canPickFolder()) {
     how.append(el('p', 'When you press Save, your browser asks you to choose a folder. Make a new empty folder first, for example "Zimsaved media" on your Desktop, and choose it. The files go in one folder per chat, then one folder per month. Nothing in your backup is changed.'));
   } else {
