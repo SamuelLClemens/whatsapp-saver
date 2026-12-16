@@ -4,7 +4,7 @@ import { el, button, linkButton, setMessage, makeThrottle, fmtBytes, fmtCount, p
 import { session, clearBackup } from '../lib/session.js';
 import { headingWithIcon } from '../lib/icons.js';
 import { listChatMedia, proposeOutputNames } from '../backup/chat-media.js';
-import { canPickFolder, chooseFolderWriter, createZipWriter, ZIP_PART_BYTES, SaveAborted } from '../lib/save.js';
+import { canPickFolder, chooseFolderWriter, ensureNamesMarker, createZipWriter, ZIP_PART_BYTES, SaveAborted } from '../lib/save.js';
 import { verifyFolder } from '../lib/report.js';
 
 const KINDS = [
@@ -177,6 +177,15 @@ function showChoice(root, listing) {
       if (e && e.name === 'AbortError') setMessage(problem, 'No folder was chosen. Press Save again when you are ready.');
       else setMessage(problem, 'Your browser did not allow that folder. Make a new empty folder (for example on the Desktop) and choose it.', 'error');
       return;
+    }
+    if (writer.kind === 'folder') {
+      try {
+        await ensureNamesMarker(writer.root);
+      } catch (e) {
+        if (e && e.name === 'NamesSchemeError') setMessage(problem, 'This folder was made by a different version of Zimsaved, so nothing was saved, to keep its names in order. Choose a new empty folder, or update this page and try again.', 'error');
+        else setMessage(problem, 'Your browser did not allow that folder. Make a new empty folder (for example on the Desktop) and choose it.', 'error');
+        return;
+      }
     }
     run(root, writer, sel, items, names);
   });
