@@ -12,7 +12,11 @@ folder, an encrypted Manifest.plist, a dry run, a second run, an existing differ
 space check, an unreadable folder, a backup chosen by default, a run started by pipe, Ctrl-C
 clean-up, and that the backup is byte-for-byte and listing-for-listing unchanged at the end.
 
-Skips (said out loud, never silent): no zsh, no sqlite3 command, no plutil (binary plist cases).
+Skips (said out loud, never silent): no zsh, no sqlite3 command. Where the macOS tools plutil and xattr are
+missing (the Ubuntu CI runner) the test uses stand-ins instead of skipping (ZS-SYN): a small plutil stand-in
+written into the sandbox (it converts a binary plist to XML with the Python plistlib module, the same call
+shape the helper makes), and Python os.listxattr for the backup-unchanged comparison. A stand-in proves the
+helper's code path, not that Apple's real plutil output matches; the real tool runs on a Mac.
 Run: python3 -I scripts/test_helper.py
 """
 import hashlib, os, plistlib, re, shutil, signal, sqlite3, subprocess, sys, tempfile, time, unicodedata
@@ -181,8 +185,17 @@ def snapshot(folder):
         digest = hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else ""
         snap[str(p.relative_to(folder))] = (p.is_dir(), st.st_size if p.is_file() else 0, st.st_mode, st.st_mtime_ns, digest)
     xa = ""
-    if shutil.which("xattr"):
+    if shutil.which("xattr") and not FORCE_STANDINS:
         xa = subprocess.run(["xattr", "-lr", str(folder)], capture_output=True, text=True).stdout
+    elif hasattr(os, "listxattr"):                            # no xattr command (Linux): ask the kernel through Python
+        found = []
+        for p in [Path(folder), *Path(folder).rglob("*")]:
+            try:
+                for n in os.listxattr(p, follow_symlinks=False):
+                    found.append((str(p), n, os.getxattr(p, n, follow_symlinks=False)))
+            except OSError as e:
+                found.append((str(p), "error", str(e.errno)))
+        xa = repr(sorted(found))
     return snap, xa
 
 REPORT = "Zimsaved copy report.csv"
@@ -221,8 +234,32 @@ def norm_report(text):
 
 def norm(d): return {unicodedata.normalize("NFC", k): v for k, v in d.items()}
 
+FORCE_STANDINS = os.environ.get("WA_TEST_STANDINS") == "1"   # on a Mac: rehearse the CI runner (stand-in plutil, no xattr command)
+SHIM_DIR = None                           # set when plutil is missing: a folder holding a stand-in plutil
+
+PLUTIL_SHIM = """#!{py}
+# Test stand-in for macOS plutil (only: plutil -convert xml1 -o - -- FILE). Made by scripts/test_helper.py.
+import plistlib, sys
+a = sys.argv[1:]
+if a[:4] != ["-convert", "xml1", "-o", "-"] or len(a) != 6 or a[4] != "--":
+    sys.stderr.write("plutil stand-in: unsupported arguments\\n"); sys.exit(2)
+try:
+    data = plistlib.load(open(a[5], "rb"))
+except Exception as e:
+    sys.stderr.write("plutil stand-in: " + str(e) + "\\n"); sys.exit(1)
+sys.stdout.buffer.write(plistlib.dumps(data, fmt=plistlib.FMT_XML))
+"""
+
+def make_plutil_shim(folder):
+    folder = Path(folder); folder.mkdir(parents=True, exist_ok=True)
+    f = folder / "plutil"
+    f.write_text(PLUTIL_SHIM.replace("{py}", sys.executable)); f.chmod(0o755)
+    return folder
+
 def env_for(home, tmpdir, **extra):
-    e = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home), "TMPDIR": str(tmpdir), "TZ": TZNAME}
+    path = os.environ.get("PATH", "/usr/bin:/bin")
+    if SHIM_DIR: path = f"{SHIM_DIR}:{path}"
+    e = {"PATH": path, "HOME": str(home), "TMPDIR": str(tmpdir), "TZ": TZNAME}
     e.update(extra); return e
 
 def run(args, home, tmpdir, stdin=None, script=HELPER, **extra):
@@ -246,13 +283,15 @@ def main():
         skip("the whole helper test", "no zsh on this machine (the helper needs it)"); return
     if not shutil.which("sqlite3"):
         skip("the whole helper test", "no sqlite3 command on this machine (the helper needs it)"); return
-    if not shutil.which("xattr"):
-        skip("xattr comparison of the backup folder", "no xattr command here (macOS only); listing, sizes, modes, times and SHA-256 are still compared")
-    has_plutil = bool(shutil.which("plutil"))
-    if not has_plutil:
-        skip("binary Manifest.plist cases", "no plutil here; XML plists are tested, the helper reads them without plutil")
+    if not shutil.which("xattr") and not hasattr(os, "listxattr"):
+        skip("xattr comparison of the backup folder", "neither the xattr command nor os.listxattr here; listing, sizes, modes, times and SHA-256 are still compared")
+    has_plutil = True
     sandbox = Path(tempfile.mkdtemp(prefix="wa-helper-test-"))
     try:
+        global SHIM_DIR
+        if FORCE_STANDINS or not shutil.which("plutil"):      # CI runner: use the stand-in, say so, do not skip
+            SHIM_DIR = make_plutil_shim(sandbox / "shim-bin")
+            print("NOTE  no plutil here: binary Manifest.plist cases use a Python stand-in (proves the code path, not Apple's tool)")
         run_all(sandbox, has_plutil)
     finally:
         for p in sandbox.rglob("*"):
