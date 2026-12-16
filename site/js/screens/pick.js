@@ -4,6 +4,7 @@
 // logged or in an error text. The page says "not stored", not "erased": a JavaScript string cannot be wiped.
 import { el, button, linkButton, setMessage, makeThrottle, plural } from '../lib/dom.js';
 import { session, clearBackup } from '../lib/session.js';
+import { headingWithIcon } from '../lib/icons.js';
 import { blobSource } from '../backup/sqlite-read.js';
 import { parsePlist } from '../backup/bplist.js';
 import { openBackup, BackupFormatError, WrongPasswordError, KeybagError, DecryptError } from '../backup/decrypt.js';
@@ -136,7 +137,7 @@ export function render(root) {
 
   // folder choice
   const choose = el('section', null, 'card');
-  choose.append(el('h2', 'Step 1: the folder'));
+  choose.append(headingWithIcon('h2', 'Step 1: the folder', 'folder'));
   const actions = el('div', null, 'actions');
   const input = document.createElement('input');
   input.type = 'file';
@@ -166,7 +167,7 @@ export function render(root) {
   const pwBox = el('section', null, 'card');
   pwBox.hidden = true;
   pwBox.id = 'password-box';
-  pwBox.append(el('h2', 'Step 2: the backup password'));
+  pwBox.append(headingWithIcon('h2', 'Step 2: the backup password', 'lock'));
   pwBox.append(el('p', 'This backup is protected with a password. Type the one you chose in Finder. It is used on this computer only. It is not stored: the box is emptied when you press the button, and nothing is written to the browser or sent anywhere.'));
   const form = document.createElement('form');
   form.noValidate = true;

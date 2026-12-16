@@ -74,3 +74,32 @@ h3 { font-size: var(--fs-m); line-height: 1.3; margin: var(--sp-4) 0 var(--sp-2)
 /* ZS-P7: links that open a script or page are real tap targets, not just text */
 .hashrow a { display: inline-flex; align-items: center; min-height: var(--tap); }
 .kinds label { min-height: var(--tap); }
+
+/* ZS-UX2: buttons show hover, pressed and focus; icons and step pictures (drawn in js/lib/icons.js) */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--sp-2); transition: none; }
+.btn:hover { filter: brightness(1.08); }
+.btn.secondary:hover { background: var(--surface); }
+.btn:active { transform: translateY(1px) scale(0.97); filter: brightness(0.8); }
+.btn.secondary:active { background: var(--line); border-color: var(--accent); }
+.btn:disabled:active { transform: none; filter: none; }
+.btn:focus-visible, label.btn.focus { outline: 3px solid var(--focus); outline-offset: 3px; }
+a:active { opacity: 0.7; }
+input[type="password"]:focus-visible { border-color: var(--focus); }
+
+.ic { width: 1.5rem; height: 1.5rem; flex: none; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.ic-accent { stroke: var(--accent); }
+.btn .ic-accent { stroke: currentColor; }
+.ic-big { width: 3.5rem; height: 3.5rem; stroke-width: 2; }
+.with-icon { display: flex; align-items: center; gap: var(--sp-3); }
+
+.steps { list-style: none; padding: 0; margin: 0 0 var(--sp-4); counter-reset: step; }
+.steps li { position: relative; display: flex; align-items: flex-start; gap: var(--sp-4); counter-increment: step; margin: 0 0 var(--sp-4); }
+.steps li::before { content: counter(step); position: absolute; left: -0.5rem; top: -0.5rem; z-index: 1; display: flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--accent); color: var(--accent-text); font-size: var(--fs-s); font-weight: 700; }
+.step-pic { flex: none; display: flex; align-items: center; justify-content: center; width: 4.5rem; height: 4.5rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); color: var(--text); }
+.card .step-pic { background: var(--bg); }
+.step-text { flex: 1 1 0; min-width: 0; }
+
+.next-step { margin: var(--sp-3) 0; }
+.next-step h3 { margin: 0 0 var(--sp-2); }
+.next-step .btn { margin-top: var(--sp-2); }
+.next .msg { margin: var(--sp-3) 0 0; }
