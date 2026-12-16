@@ -418,11 +418,98 @@ def check_secrets():
                         seen.add(e); errs.append(e)
     return errs
 
+# --- claims (ZS-T16): copy that states a fact about Apple, macOS, Gatekeeper or iCloud carries a status; ledger: docs/CLAIMS.md ---
+CLAIM_TRIGGER = re.compile(r"macOS ?\d|Gatekeeper|notariz|not signed|unidentified developer|Open Anyway|Control-click|"
+                           r"Full Disk Access|Privacy and Security|Automation|control Photos|iCloud|executable bit|download flag")
+CLAIM_STATUS = ("CONFIRMED", "ESTIMATED", "UNVERIFIED")
+
+def claim_facts(text):
+    """{fact id: (status word right after the id or None, block text)} from the facts table of docs/PLAN.md."""
+    facts, cur = {}, None
+    for line in text.splitlines():
+        m = re.match(r"- (F\d+)\b\s*(\w*)", line)
+        if m:
+            cur = m.group(1)
+            facts[cur] = [m.group(2) if m.group(2) in CLAIM_STATUS else None, line]
+        elif cur and line.startswith("  "):
+            facts[cur][1] += "\n" + line
+        else:
+            cur = None
+    return facts
+
+def claim_rows(text):
+    rows = []
+    for line in text.splitlines():
+        if re.match(r"\| K\d+ \|", line):
+            rows.append([c.strip() for c in line.strip().strip("|").split(" | ")])
+    return rows
+
+def claim_files():
+    out = []
+    for pat in ("site/js/screens/*.js", "site/js/lib/dom.js", "site/index.html", "helper/*.sh", "helper/*.command"):
+        out += sorted(ROOT.glob(pat))
+    return out
+
+def check_claims():
+    plan, ledger = ROOT / "docs/PLAN.md", ROOT / "docs/CLAIMS.md"
+    if not plan.exists() or not ledger.exists():
+        return ["docs/PLAN.md or docs/CLAIMS.md is missing"]
+    errs = []
+    facts = claim_facts(plan.read_text())
+    for fid, (st, _) in facts.items():
+        if st is None:
+            errs.append(f"docs/PLAN.md: fact {fid} has no status word (CONFIRMED, ESTIMATED or UNVERIFIED) after its id")
+    rows = claim_rows(ledger.read_text())
+    if not rows:
+        errs.append("docs/CLAIMS.md: no claim rows (| K1 | file | fragment | fact | status | shown as |)")
+    frags = {}
+    for r in rows:
+        if len(r) != 6:
+            errs.append(f"docs/CLAIMS.md: row {r[0] if r else '?'} does not have 6 columns")
+            continue
+        kid, f, frag, fact, status, shown = r
+        path = ROOT / f
+        if not path.exists() or frag not in path.read_text():
+            errs.append(f"docs/CLAIMS.md: {kid}: fragment not found in {f} (copy reworded? re-check the claim)")
+            continue
+        frags.setdefault(f, []).append(frag)
+        if status == "DISCLOSURE":
+            continue
+        if status not in CLAIM_STATUS:
+            errs.append(f"docs/CLAIMS.md: {kid}: status {status!r} is not CONFIRMED, ESTIMATED or UNVERIFIED")
+            continue
+        if fact not in facts:
+            errs.append(f"docs/CLAIMS.md: {kid}: fact {fact!r} is not in the facts table of docs/PLAN.md")
+            continue
+        head, block = facts[fact]
+        if status == "CONFIRMED":
+            urls = set(re.findall(r"https?://[^\s,)]+", block))
+            if head != "CONFIRMED" or not (len(urls) >= 3 or "MEASURED" in block):
+                errs.append(f"docs/CLAIMS.md: {kid}: CONFIRMED needs fact {fact} CONFIRMED with 3 source links or MEASURED")
+        elif status not in block:
+            errs.append(f"docs/CLAIMS.md: {kid}: fact {fact} does not say {status}")
+        if status != "CONFIRMED":
+            if shown == "gap":
+                continue
+            m = re.match(r"hedge: (.+)$", shown)
+            if not m or m.group(1) not in path.read_text():
+                errs.append(f"docs/CLAIMS.md: {kid}: {status} needs a hedge found in {f} or the shown-as value gap")
+    for f in claim_files():
+        marks = frags.get(rel(f), [])
+        for n, line in enumerate(f.read_text().splitlines(), 1):
+            if re.match(r"\s*(#|//|\*|/\*|<!--)", line):
+                continue
+            spans = [(m.start(), m.end()) for fr in marks for m in re.finditer(re.escape(fr), line)]
+            for t in CLAIM_TRIGGER.finditer(line):
+                if not any(a <= t.start() and t.end() <= b for a, b in spans):
+                    errs.append(f"{rel(f)}:{n}: unmarked claim near {t.group(0)!r}: add a row to docs/CLAIMS.md")
+    return errs
+
 CHECKS = [("parse", check_parse), ("size", check_size), ("bytes", check_bytes),
           ("manifest", check_manifest), ("network", check_network), ("dashes", check_dashes),
           ("vendor", check_vendor), ("shell", check_shell), ("helper", check_helper), ("data", check_data),
           ("note", check_note), ("secrets", check_secrets),
-          ("parse-extra", check_parse_extra), ("lint", check_lint)]
+          ("parse-extra", check_parse_extra), ("lint", check_lint), ("claims", check_claims)]
 
 def main():
     failed = 0
