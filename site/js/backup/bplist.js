@@ -41,7 +41,7 @@ function isDict(v) {
 
 // ---- text helpers (jsc has no TextDecoder, so there is a plain fallback) ----
 
-export function decodeUtf8(buf) {
+function decodeUtf8(buf) {
   if (typeof TextDecoder === 'function') return new TextDecoder('utf-8').decode(buf);
   let out = '';
   let i = 0;

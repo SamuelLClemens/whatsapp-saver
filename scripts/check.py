@@ -15,6 +15,8 @@ Each check exists because the failure it catches actually shipped in an earlier 
                otherwise the page would show a hash for, or hand out, a script that is not the one in the repo.
   - data:      the rule "no real backup data in a commit" had only .gitignore behind it (audit of 2026-12-05,
                nothing had leaked); this fails on a tracked or unignored database, backup or media file.
+  - parse-extra: the parse guard read site/js only; scripts/, tools/ JS, every Python file, CSS and JSON went unparsed (ZS-GUARDS).
+  - lint:      dead code and stray whitespace were not counted (ZS-LINT, scripts/lint.py); the count is held at 0.
 Add a new check only when a real failure ships; document it here.
 """
 import importlib.util, json, os, re, shutil, subprocess, sys
@@ -67,30 +69,100 @@ def source_files():
                 continue
             seen.add(f); yield f
 
-def check_parse():
-    """Syntax-only check. node --check in CI; jsc on macOS (parse errors surface as SyntaxError)."""
-    errs = []
+def parse_js(f):
+    """One JS file: return an error message, or None when it parses. node --check, else jsc."""
     node = shutil.which("node")
+    if node:
+        r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
+        if r.returncode != 0:
+            return ((r.stderr or "").strip().splitlines()[-1:] or [""])[0]
+        return None
+    if os.path.exists(JSC):
+        # jsc compiles before running; a SyntaxError means it did not parse. Runtime errors
+        # (e.g. ReferenceError: navigator) mean it parsed fine. Timeout guards top-level loops.
+        try:
+            r = subprocess.run([JSC, "-m", str(f)], capture_output=True, text=True, timeout=8)
+        except subprocess.TimeoutExpired:
+            return None
+        out = r.stdout + r.stderr
+        if "SyntaxError" in out:
+            return ([l for l in out.splitlines() if "SyntaxError" in l][:1] or [""])[0]
+        return None
+    raise RuntimeError("no JS parser available (install node or run on macOS)")
+
+def check_parse():
+    """Syntax-only check of shipped JS. node --check in CI; jsc on macOS."""
+    errs = []
     for f in js_files():
-        if node:
-            r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
-            bad = r.returncode != 0
-            msg = (r.stderr or "").strip().splitlines()[-1:] or [""]
-        elif os.path.exists(JSC):
-            # jsc compiles before running; a SyntaxError means it did not parse. Runtime errors
-            # (e.g. ReferenceError: navigator) mean it parsed fine. Timeout guards top-level loops.
-            try:
-                r = subprocess.run([JSC, "-m", str(f)], capture_output=True, text=True, timeout=8)
-                out = r.stdout + r.stderr
-            except subprocess.TimeoutExpired:
-                continue
-            bad = "SyntaxError" in out
-            msg = [l for l in out.splitlines() if "SyntaxError" in l][:1] or [""]
-        else:
-            return ["no JS parser available (install node or run on macOS)"]
-        if bad:
-            errs.append(f"{rel(f)}: {msg[0]}")
+        try:
+            msg = parse_js(f)
+        except RuntimeError as e:
+            return [str(e)]
+        if msg is not None:
+            errs.append(f"{rel(f)}: {msg}")
     return errs
+
+CSS_COMMENT = re.compile(r"/\*.*?\*/", re.S)
+CSS_STRING = re.compile(r'"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'')
+
+def css_balanced(text):
+    """True when braces and parentheses pair up in a stylesheet (comments and strings removed)."""
+    t = CSS_STRING.sub('""', CSS_COMMENT.sub("", text))
+    for a, b in ("{}", "()"):
+        if t.count(a) != t.count(b):
+            return False
+    depth = 0
+    for ch in t:
+        depth += (ch == "{") - (ch == "}")
+        if depth < 0:
+            return False
+    return True
+
+def check_parse_extra():
+    """ZS-GUARDS: syntax of everything the shipped-JS parse guard never read: scripts/ and tools/ JS,
+    every Python file (compile only, no .pyc written), every stylesheet (balanced braces) and every
+    tracked JSON file. The shell files have their own guard (zsh -n)."""
+    errs = []
+    shipped = set(js_files())
+    for f in source_files():
+        if f in shipped:
+            continue
+        if f.suffix in {".js", ".mjs"} and "site/js/vendor" not in rel(f):
+            try:
+                msg = parse_js(f)
+            except RuntimeError as e:
+                return [str(e)]
+            if msg is not None:
+                errs.append(f"{rel(f)}: {msg}")
+        elif f.suffix == ".py":
+            try:
+                compile(f.read_bytes(), str(f), "exec", dont_inherit=True)
+            except (SyntaxError, ValueError) as e:
+                errs.append(f"{rel(f)}: {type(e).__name__}: {str(e).splitlines()[0] if str(e) else ''}")
+        elif f.suffix == ".css":
+            if not css_balanced(f.read_text(encoding="utf-8", errors="replace")):
+                errs.append(f"{rel(f)}: unbalanced braces or parentheses")
+    r = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-co", "--exclude-standard", "-z"],
+                       capture_output=True, text=True)
+    names = [p for p in r.stdout.split("\0") if p] if r.returncode == 0 else \
+            [rel(f) for f in ROOT.rglob("*.json") if ".git" not in f.relative_to(ROOT).parts]
+    for n in sorted(names):
+        if n.endswith((".json", ".webmanifest")) and (ROOT / n).is_file():
+            try:
+                json.loads((ROOT / n).read_text(encoding="utf-8"))
+            except ValueError as e:
+                errs.append(f"{n}: invalid JSON: {e}")
+    return errs
+
+def check_lint():
+    """ZS-LINT: scripts/lint.py (unused exports and functions, unreferenced files, unused CSS variables,
+    duplicate ids, trailing whitespace and tabs). The count of findings must stay 0."""
+    spec = importlib.util.spec_from_file_location("lint", ROOT / "scripts" / "lint.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    mod.ROOT = ROOT; mod.SITE = ROOT / "site"
+    bad, _ = mod.split(mod.lint())
+    return [f"{rule}: {where}: {why}" for rule, where, name, why in bad]
 
 def check_size():
     errs = []
@@ -349,7 +421,8 @@ def check_secrets():
 CHECKS = [("parse", check_parse), ("size", check_size), ("bytes", check_bytes),
           ("manifest", check_manifest), ("network", check_network), ("dashes", check_dashes),
           ("vendor", check_vendor), ("shell", check_shell), ("helper", check_helper), ("data", check_data),
-          ("note", check_note), ("secrets", check_secrets)]
+          ("note", check_note), ("secrets", check_secrets),
+          ("parse-extra", check_parse_extra), ("lint", check_lint)]
 
 def main():
     failed = 0

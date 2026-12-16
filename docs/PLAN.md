@@ -376,6 +376,7 @@ slice: local guards, one push, PR, merge on green, then re-score the criterion t
 | 7 | ZS-DEL2 | "Free up the phone" page after the copy check passes. Needs owner OK on texts and counsel on wording | As in the delete-after-copy list | C7 |
 | 8 | ZS-UX2 (shipped 2026-12-16) | Icons and a picture on each guide step, pressed and focus states, end screen with three next steps (check the copy, free up the phone link, calendar file). Measured in `docs/MEASURE-2026-12-14.md`; C12 9, C15 7. Wording about the phone is with counsel (owner desk). ZS-DEL2 still needs the steps themselves | Flow 122, a11y 228 | C12, C15 |
 
+- ZS-GUARDS and ZS-LINT shipped (2026-12-16, PR number in the merge commit): `check.py` has 14 guards; the new `parse-extra` guard parses `scripts/` and `tools/` JS, every Python file, CSS and JSON, and `lint` runs `scripts/lint.py` (dead code, unreferenced files, unused CSS variables, duplicate ids, whitespace) with the count held at 0. Gap analysis, findings and decisions: `docs/MEASURE-2026-12-14.md`, section ZS-GUARDS and ZS-LINT.
 - ZS-SYN shipped (2026-12-16, PR number in the merge commit): the 2 helper tests that skipped on Ubuntu (no `plutil`, no `xattr`) now run there on stand-ins (`plutil` written by the test with plistlib, `os.listxattr`); the invented encrypted backup (`make_fixture.py --encrypted`, `test_decrypt.js`) already ran in CI. A stand-in proves the code path, not that Apple's real tool or format matches: that stays ZS-REAL.
 
 Behind the owner (code cannot lift these; the ceilings below hold until the owner acts):

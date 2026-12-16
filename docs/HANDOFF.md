@@ -4,7 +4,7 @@
 - Score: `docs/SCORE-2026-12-14.md` (12 of 16 criteria scored, average 6.92; C1, C2, C3 UNKNOWN, C8 N/A). Measurements: `docs/MEASURE-2026-12-14.md`. Plan to reach 9: bottom of `docs/PLAN.md`.
 - Shipped this week: score and plan (PR 33), ZS-FIX1 (PR 34: note names `zimsaved-work`, secret scan and note guards, CI concurrency and timeouts, retry after an aborted write), ZS-MEASURE and ZS-UX1 (PR 35: start buttons on the first phone screen).
 - Earlier: ZS-UPD1 update delivery proven on old copies, ZS-DEPLOY-DOC, ZS-ZIP64, ZS-PWD, ZS-GUARDS, ZS-DEL1 copy report, ZS-P1 to ZS-P7, S1 to S8a.
-- Guards: `python3 scripts/check.py` 12 of 12. Browser tests (local and CI): flow 88, a11y 228, helper page 24, update 65.
+- Guards: `python3 scripts/check.py` 14 of 14 (parse-extra and lint added by ZS-GUARDS and ZS-LINT, 2026-12-16). Browser tests (local and CI): flow 88, a11y 228, helper page 24, update 65.
 
 ## Open, needs the owner (owner desk file, "Zimsaved master, 2026-12-14")
 First run on a real backup (U1 to U6, U8); hosting walkthrough (G3); notice texts OK (D21) and counsel wording; CI-only test tool for WebKit, Firefox and Lighthouse (ZS-XBROWSER); languages; deleting the old worktree and merged branches.
