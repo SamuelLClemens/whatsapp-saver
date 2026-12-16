@@ -348,6 +348,8 @@ def check_data():
     for path in sorted(p for p in r.stdout.split("\0") if p):
         if path in DATA_ALLOWED:
             continue
+        if path.startswith("docs/audit-shots/") and path.endswith(".jpg"):
+            continue   # screenshots of the app driven on the invented fixture (ZS-AUDIT-1), never a real backup
         name = path.rsplit("/", 1)[-1]
         lower = name.lower()
         suffix = "." + lower.rsplit(".", 1)[-1] if "." in lower else ""
