@@ -77,3 +77,12 @@ checksum, a WAL shorter than its header, a damaged last frame, and a `-wal` list
 `tools/flow-test/run-wal.py` shows the list screen with the WAL replayed, missing and damaged.
 SQLite picks the WAL salts at random, so the WAL bytes differ between runs; every row the reader
 returns is the same.
+
+## Cut short (slice ZS-B7, 2026-12-16)
+A `-wal` file is a 32-byte header plus whole frames of (24 + page size) bytes. A last frame that stops part way
+means the copy was cut short (a write that did not finish). Both routes now say so, in the same "could not be
+read" wording, and still list what could be read: the web reader sets `stats.cutShort` and the list screen shows
+its warning; the helper checks the size against the page size in the header (bytes 8 to 11) and prints the
+same text. It never blocks saving. Tested with a fixture whose `-wal` ends 100 bytes early
+(`scripts/test_helper.py` build case `cut-short`, `tools/flow-test/run-wal.py`,
+`scripts/test_reader.js`). Not warned: a whole WAL with frames after the last commit (SQLite ignores them too).

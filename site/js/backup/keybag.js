@@ -198,13 +198,27 @@ async function stretchPassword(subtle, pw, attrs, onProgress) {
  * no count inside it, only the estimate in the 'stretching' event.
  */
 export async function unlockKeybag(keybagBytes, password, options = {}) {
-  if (typeof password !== 'string' || password.length === 0) throw new WrongPasswordError();
-  const subtle = getSubtle(options.subtle);
-  const kb = parseKeybag(keybagBytes);
-  emit(options.onProgress, { stage: 'keybag', classes: kb.classes.size });
-  // Encode now (before any await) and drop the string reference: only the bytes live on, and they are zeroed.
-  const pwBytes = new TextEncoder().encode(password);
-  password = '';
+  // The password arrives as bytes (the page encodes the field at once, so no string outlives that step) or,
+  // for older callers, as a string. Either way only the bytes live on, and they are zeroed after the key step.
+  const isBytes = password instanceof Uint8Array;
+  if (!isBytes && (typeof password !== 'string' || password.length === 0)) throw new WrongPasswordError();
+  if (isBytes && password.length === 0) throw new WrongPasswordError();
+  let pwBytes = null;
+  try {
+    const subtle = getSubtle(options.subtle);
+    const kb = parseKeybag(keybagBytes);
+    emit(options.onProgress, { stage: 'keybag', classes: kb.classes.size });
+    // Encode now (before any await) and drop the string reference.
+    pwBytes = isBytes ? password : new TextEncoder().encode(password);
+    password = null;
+    return await unlockWith(subtle, kb, pwBytes, options);
+  } finally {
+    if (pwBytes) pwBytes.fill(0); // also when the key bag was damaged or the page stopped early
+    else if (isBytes) password.fill(0);
+  }
+}
+
+async function unlockWith(subtle, kb, pwBytes, options) {
   const kek = await stretchPassword(subtle, pwBytes, kb.attrs, options.onProgress);
 
   const candidates = [...kb.classes.values()].filter(

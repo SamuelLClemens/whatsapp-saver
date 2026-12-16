@@ -207,6 +207,16 @@ main() {
           walmagic=$(od -An -tx1 -N4 "$TMP/ChatStorage.sqlite-wal" 2>/dev/null </dev/null)
           walmagic=${walmagic//[[:space:]]/}
           (( walsz >= 32 )) && [[ $walmagic == 377f0682 || $walmagic == 377f0683 ]] || walbad=1
+          if (( ! walbad )); then
+            # A WAL is a 32-byte header plus whole frames of (24 + page size) bytes; a part frame at the end
+            # means the copy was cut short. The page size is the big-endian number at bytes 8 to 11.
+            local -a pb
+            pb=(${=$(od -An -tu1 -j8 -N4 "$TMP/ChatStorage.sqlite-wal" 2>/dev/null </dev/null)})
+            if [[ ${#pb} == 4 && ${pb[1]} == <-> && ${pb[2]} == <-> && ${pb[3]} == <-> && ${pb[4]} == <-> ]]; then
+              local walpage=$(( (pb[1] << 24) | (pb[2] << 16) | (pb[3] << 8) | pb[4] ))
+              (( walpage >= 512 && walpage <= 65536 )) && (( (walsz - 32) % (walpage + 24) != 0 )) && walbad=1
+            fi
+          fi
         fi
       fi
       (( walbad )) && say 'Some of the newest messages in this backup could not be read, so media from recent days may be missing from this list. To get them, make a new backup with Finder and choose the new folder. You can still save what is listed here.'

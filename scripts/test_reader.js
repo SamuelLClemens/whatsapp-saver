@@ -192,6 +192,10 @@ const W = expected.chatStorageWal;
   badFrame[walBytes.length - 1] ^= 0xff;
   const cut = await openSqlite(memorySource(chatBytes), { wal: memorySource(badFrame) });
   check('wal: frames after a damaged frame are not used', cut.walStats.ignoredFrames > 0, JSON.stringify(cut.walStats));
+  // a copy that stops part way through its last frame is flagged (ZS-B7); whole frames are not
+  check('wal: a whole -wal is not flagged as cut short', cut.walStats.cutShort === false && (await openSqlite(memorySource(chatBytes), { wal: memorySource(walBytes) })).walStats.cutShort === false);
+  const partFrame = await openSqlite(memorySource(chatBytes), { wal: memorySource(walBytes.subarray(0, walBytes.length - 100)) });
+  check('wal: a -wal with a part frame at its end is flagged as cut short', partFrame.walStats.cutShort === true, JSON.stringify(partFrame.walStats));
   // a damaged database file stays an error even when the -wal holds page 1
   const badFile = chatBytes.slice();
   badFile[2] ^= 0xff;

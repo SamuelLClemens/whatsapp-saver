@@ -673,6 +673,42 @@ await guard('damaged backups', async () => {
   check('plain backup with a Manifest.plist saying IsEncrypted false: passes through, password ignored', flagged.encrypted === false && (await openBackup(rawGetter(notEncrypted), 'ignored')).encrypted === false);
 });
 
+// ---- 7b. the password is wiped right after use (ZS-PWD, docs/password.md) ----
+await guard('password lifetime', async () => {
+  const enc8 = () => new TextEncoder().encode(PASSWORD);
+  const isZero = (b) => b.every((v) => v === 0);
+  // right password as bytes: it unlocks, and the caller's array is all zeros when the call ends
+  const okBytes = enc8();
+  const unlocked = await unlockKeybag(keybagBytes, okBytes);
+  check('bytes: the right password unlocks the key bag', unlocked.classes.length === 10);
+  check('bytes: the caller array is all zeros after unlockKeybag', isZero(okBytes));
+  // wrong password as bytes: the error path wipes too
+  const wrongBytes = new TextEncoder().encode(PASSWORD + 'x');
+  check('bytes: a wrong password is WrongPasswordError', isKind(await outcome(() => unlockKeybag(keybagBytes, wrongBytes)), WrongPasswordError));
+  check('bytes: the array is all zeros after a wrong password', isZero(wrongBytes));
+  // a damaged key bag stops before the key step: the bytes are wiped anyway
+  const earlyBytes = enc8();
+  const early = await outcome(() => unlockKeybag(new Uint8Array(8), earlyBytes));
+  check('bytes: a damaged key bag is an error', early.error !== undefined);
+  check('bytes: the array is all zeros after a damaged key bag', isZero(earlyBytes));
+  // an empty array is a wrong password, not a hang
+  check('bytes: an empty array is WrongPasswordError', isKind(await outcome(() => unlockKeybag(keybagBytes, new Uint8Array(0))), WrongPasswordError));
+  // openBackup wipes on every way out: opened, wrong password, damaged backup
+  const openOk = enc8();
+  const opened = await openBackup(rawGetter(encFiles), openOk);
+  check('openBackup: opens with the password as bytes', opened.encrypted === true && opened.stats.files > 0);
+  check('openBackup: the array is all zeros after opening', isZero(openOk));
+  const openBad = new TextEncoder().encode(PASSWORD + 'x');
+  check('openBackup: a wrong password is WrongPasswordError', isKind(await outcome(() => openBackup(rawGetter(encFiles), openBad)), WrongPasswordError));
+  check('openBackup: the array is all zeros after a wrong password', isZero(openBad));
+  const openNone = enc8();
+  const none = await outcome(() => openBackup(async () => null, openNone));
+  check('openBackup: a folder that is no backup is an error', none.error !== undefined);
+  check('openBackup: the array is all zeros after that error', isZero(openNone));
+  // no error text, name or stack carries the password
+  check('no error text carries the password', ![none, early].some((o) => String(o.error && o.error.stack).includes(PASSWORD)));
+});
+
 // ---- 8. the key step at the real round counts ----
 await guard('real round counts', async () => {
   const events = [];

@@ -1,7 +1,8 @@
 // Pick screen: choose the backup folder, ask for the password when the backup is encrypted, open it.
-// The password lives only in this file's submit handler: read from the field, the field is emptied at once,
-// the string goes to openBackup and the local reference is dropped. It is never stored, put in the URL,
-// logged or in an error text. The page says "not stored", not "erased": a JavaScript string cannot be wiped.
+// The password lives only in this file's submit handler: read from the field and encoded to bytes in one
+// step, the field is emptied at once, the bytes go to openBackup and are zeroed when it ends (docs/password.md).
+// It is never stored, put in the URL, logged or in an error text. The page says "not stored", not "erased":
+// the one string the browser hands over when the field is read cannot be wiped, only dropped at once.
 import { el, button, linkButton, setMessage, makeThrottle, plural } from '../lib/dom.js';
 import { session, clearBackup } from '../lib/session.js';
 import { headingWithIcon } from '../lib/icons.js';
@@ -221,13 +222,13 @@ export function render(root) {
         pw.focus();
         return;
       }
-      await unlock('');
+      await unlock(new Uint8Array(0));
     } catch (e) {
       failure(e);
     }
   }
 
-  async function unlock(password) {
+  async function unlock(password) { // password: Uint8Array, zeroed by the time this ends
     busy = true;
     go.disabled = true;
     pw.disabled = true;
@@ -250,9 +251,7 @@ export function render(root) {
       else if (ev.stage === 'ready') waitText.textContent = 'Found ' + plural(ev.files, 'file', 'files') + ' to look at.';
     };
     try {
-      const opening = openBackup(rawSource, password, { onProgress });
-      password = '';
-      const backup = await opening;
+      const backup = await openBackup(rawSource, password, { onProgress });
       session.backup = backup;
       session.folderName = folderName;
       session.listing = null;
@@ -270,14 +269,14 @@ export function render(root) {
     } finally {
       clearInterval(timer);
       busy = false;
-      password = '';
+      password.fill(0); // already zeroed by openBackup; kept so no path leaves bytes behind
     }
   }
 
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     if (busy || pw.value === '') return;
-    const typed = pw.value;
+    const typed = new TextEncoder().encode(pw.value); // the one string read from the field is dropped here
     pw.value = '';
     unlock(typed);
   });

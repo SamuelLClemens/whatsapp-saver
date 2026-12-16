@@ -13,9 +13,9 @@ audit category is in `docs/AUDIT-2026-12-09.md`.
 | I4 | ~~A file of 4 GiB or more is refused on the ZIP route (no ZIP64)~~ SHIPPED: ZIP64 in `save.js`, PR 30 | `docs/PLAN.md` S4 status | ZS-ZIP64 |
 | I5 | The helper keeps `?` and `"` in chat folder names where the web tool writes `_`; same-second files are numbered in a different order. Routes agree on the files and hashes but not on every name | `docs/PLAN.md` S5 status | ZS-NAMES |
 | I6 | Size, network and dash guards do not read `scripts/`, `tools/`, `helper/` or CSS (audit F11) | audit 2026-12-08 | ZS-GUARDS |
-| I7 | The password is a plain JavaScript string and cannot be wiped; only the encoded copy is zeroed. Shorten its life and say so honestly (audit F7) | audit F7 | ZS-PWD |
+| I7 | The password is a plain JavaScript string and cannot be wiped; only the encoded copy is zeroed. Shorten its life and say so honestly (audit F7) | audit F7 | ZS-PWD (shipped 2026-12-16, `docs/password.md`) |
 | I8 | Saved media is unencrypted on disk, in folders named after chats. Owner-only permissions exist since ZS-P3. A plain note exists since ZS-NAME. Whether more is needed is a legal and owner question | audit F5, D20 | ZS-NOTICES (owner and counsel) |
-| I9 | The helper still names its temporary folder `wa-saver.XXXXXXXX` (old name; the stale-folder sweep looks for it). Rename with the sweep matching both names | `helper/save-media.sh:158` | ZS-B7 |
+| I9 | The helper still names its temporary folder `wa-saver.XXXXXXXX` (old name; the stale-folder sweep looks for it). Rename with the sweep matching both names | `helper/save-media.sh:158` | ZS-B7 (shipped: the helper already named it `zimsaved-work.*` since ZS-FIX1 and sweeps both names; `check_note()` agrees) |
 | I10 | Update delivery has never run: no old copy has received a new version. A local proof (serve version 1, open, serve version 2, return to the page) is possible before any hosting | audit F8, category 10 | ZS-UPDATE |
 | I11 | Lighthouse (accessibility and best practices) has never been run on the pages; the ZS-P7 test measures names, targets, contrast and keys but is not Lighthouse | audit rubric, ZS-P7 handoff | ZS-XBROWSER |
 | I12 | Helper tests run on Ubuntu with skips (no `xattr`, no `plutil`); no macOS runner (D17). Reopen only on an owner decision, because macOS minutes cost more | audit, D17 | ZS-MACCI (owner) |
