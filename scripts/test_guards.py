@@ -121,4 +121,49 @@ with tempfile.TemporaryDirectory() as td:
     put(root, "helper/w.sh", "echo a \n")
     expect("trailing space in a helper shell file is found", "whitespace" in lint_rules(root))
 
+# --- claims guard (ZS-T16): planted values are built by concatenation so this file never holds a trigger term ---
+def claims_errs(root):
+    check.ROOT = root; check.SITE = root / "site"
+    return check.check_claims()
+
+PLAN = ("- F1 CONFIRMED. A fact.\n  https://a.example/1 , https://b.example/2 , https://c.example/3\n"
+        "- F2 ESTIMATED. Another fact.\n- F3 UNVERIFIED. A third fact.\n")
+HEAD = "| id | file | fragment | fact | status | shown as |\n|---|---|---|---|---|---|\n"
+TRIG = "Open " + "Anyway"
+def claims_tree(root, copy, rows, plan=PLAN):
+    put(root, "docs/PLAN.md", plan)
+    put(root, "docs/CLAIMS.md", HEAD + rows)
+    put(root, "site/js/screens/s.js", copy)
+
+with tempfile.TemporaryDirectory() as td:
+    root = Path(td)
+    good = f"| K1 | site/js/screens/s.js | press {TRIG} | F1 | CONFIRMED | - |\n"
+    claims_tree(root, f"el('p', 'press {TRIG} now');\n", good)
+    expect("claims: clean tree passes", claims_errs(root) == [])
+    claims_tree(root, f"el('p', 'press {TRIG} now');\nel('p', 'in mac' + 'OS 15 it moved');\n".replace("'mac' + 'OS", "macOS").replace("' + '", ""), good)
+    expect("claims: a trigger term with no ledger row is an unmarked claim", any("unmarked claim" in e for e in claims_errs(root)))
+    claims_tree(root, f"el('p', 'tap {TRIG} later');\n", good)
+    expect("claims: a reworded fragment is found missing", any("fragment not found" in e for e in claims_errs(root)))
+    claims_tree(root, f"el('p', 'press {TRIG} now');\n", good.replace("CONFIRMED | -", "SURE | -"))
+    expect("claims: an invalid status fails", any("is not CONFIRMED" in e for e in claims_errs(root)))
+    claims_tree(root, f"el('p', 'press {TRIG} now');\n", good.replace("| F1 |", "| F9 |"))
+    expect("claims: an unknown fact id fails", any("not in the facts table" in e for e in claims_errs(root)))
+    claims_tree(root, f"el('p', 'press {TRIG} now');\n", good.replace("| F1 |", "| F2 |"))
+    expect("claims: CONFIRMED on an ESTIMATED fact fails", any("CONFIRMED needs" in e for e in claims_errs(root)))
+    claims_tree(root, f"el('p', 'press {TRIG} now');\n", good, PLAN.replace("https://c.example/3", ""))
+    expect("claims: CONFIRMED with only 2 sources fails", any("CONFIRMED needs" in e for e in claims_errs(root)))
+    claims_tree(root, f"el('p', 'press {TRIG} now');\n", good, PLAN.replace("F1 CONFIRMED", "F1 MEASURED").replace("https://c.example/3", "").replace("2 ,", "2"))
+    expect("claims: a fact with no status word fails", any("no status word" in e for e in claims_errs(root)))
+    est = f"| K1 | site/js/screens/s.js | press {TRIG} | F2 | ESTIMATED | gap |\n"
+    claims_tree(root, f"el('p', 'press {TRIG} now');\n", est)
+    expect("claims: ESTIMATED shown as gap passes", claims_errs(root) == [])
+    claims_tree(root, f"el('p', 'press {TRIG} now');\n", est.replace("| gap |", "| hedge: not checked |"))
+    expect("claims: a hedge that is not in the file fails", any("needs a hedge" in e for e in claims_errs(root)))
+    claims_tree(root, f"el('p', 'press {TRIG} now. not checked');\n", est.replace("| gap |", "| hedge: not checked |"))
+    expect("claims: a hedge found in the file passes", claims_errs(root) == [])
+    claims_tree(root, f"el('p', 'press {TRIG} now');\n", est.replace("F2 | ESTIMATED", "F3 | ESTIMATED"))
+    expect("claims: ESTIMATED on an UNVERIFIED fact fails", any("does not say ESTIMATED" in e for e in claims_errs(root)))
+    claims_tree(root, f"el('p', 'press {TRIG} now');\n", "")
+    expect("claims: an empty ledger fails", any("no claim rows" in e for e in claims_errs(root)))
+
 sys.exit(1 if failures else 0)
