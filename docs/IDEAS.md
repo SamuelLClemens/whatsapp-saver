@@ -29,3 +29,9 @@ audit category is in `docs/AUDIT-2026-12-09.md`.
 | I20 | A cancel-timing browser check failed once in CI; cause not reproduced. Make it deterministic | harvest 2026-12-12 | ZS-FIX1 |
 | I21 | No secret scan in the guards or CI; no `concurrency` block and no `timeout-minutes` in `guards.yml` | score 2026-12-14 | ZS-FIX1 |
 | I22 | Six criteria had no measurement on 2026-12-14 (C1, C2, C3, C11, C12, C15) | `docs/SCORE-2026-12-14.md` | ZS-MEASURE |
+| I23 | Version marker so earlier output still resumes, then align the helper and web file names (design step before ZS-NAMES, which is held) | plan 2026-12-14, ZS-NAMES held | ZS-NAMES-D, then ZS-NAMES |
+| I24 | 4 tests still skip on the Ubuntu runner (Add to Photos and helper page build: `osascript`, `osacompile`, `unzip`, `ditto` are macOS only); same stand-in method as ZS-SYN | ZS-SYN report 2026-12-16 | none yet (C9 8 to 9) |
+| I25 | Prove the cancel-timing fix over many runs (one CI failure on PR 34, cause inferred, never proven; loaded-machine failures seen on the update test at load near 900) | ZS-FIX1, ZS-UPDATE reports | none yet |
+| I26 | Safari run through the Mac driver needs `safaridriver --enable`, a system change for the owner; Lighthouse is not installed and needs a download (owner yes) | ZS-M2, 2026-12-16 | ZS-XBROWSER |
+| I27 | Six rows of `docs/CLAIMS.md` are ESTIMATED or UNVERIFIED and shown on screen without a hedge; the Control-click route on macOS 14 and earlier; facts with no trigger term are not covered by the claims guard | ZS-T16, 2026-12-16 | ZS-REAL, ZS-NOTICES |
+| I28 | Owner desk questions ZT-1 to ZT-4 (wording for Omer Hanegbi or Omri Siri; copy change OK; optional real-Mac check) and the `#/free-up` page existing before its steps are written | ZS-T16 and ZS-UX2 reports | ZS-DEL2, ZS-NOTICES |
