@@ -16,6 +16,7 @@ Each check exists because the failure it catches actually shipped in an earlier 
   - data:      the rule "no real backup data in a commit" had only .gitignore behind it (audit of 2026-12-05,
                nothing had leaked); this fails on a tracked or unignored database, backup or media file.
   - parse-extra: the parse guard read site/js only; scripts/, tools/ JS, every Python file, CSS and JSON went unparsed (ZS-GUARDS).
+  - strings:   the screens held their sentences inline, so no one place showed all the words (ZS-I18N-A); they now live in site/js/strings.js.
   - lint:      dead code and stray whitespace were not counted (ZS-LINT, scripts/lint.py); the count is held at 0.
 Add a new check only when a real failure ships; document it here.
 """
@@ -359,6 +360,17 @@ def check_data():
     return errs
 
 # --- note and helper agree on the temporary folder name (ZS-FIX1, harvest item of 2026-12-12) ---
+def strings_map():
+    """ZS-I18N-A: site/js/strings.js as {key: decoded text}. One entry per line: `  key: "text",`."""
+    f = SITE / "js" / "strings.js"
+    out = {}
+    if f.exists():
+        for line in f.read_text().splitlines():
+            m = re.match(r'  ([A-Za-z0-9_]+): (".*"),$', line)
+            if m:
+                out[m.group(1)] = json.loads(m.group(2))
+    return out
+
 def check_note():
     """The on-screen note tells people which leftover folder to trash; it must name the prefix the helper really uses."""
     helper, dom = ROOT / "helper/save-media.sh", ROOT / "site/js/lib/dom.js"
@@ -370,7 +382,9 @@ def check_note():
     note = re.search(r"export const LOCAL_NOTE = (.*);", dom.read_text())
     if not note:
         return ["site/js/lib/dom.js: LOCAL_NOTE not found"]
-    return [] if f'"{m.group(1)}"' in note.group(1) else [
+    ref = re.fullmatch(r"T\.([A-Za-z0-9_]+)", note.group(1).strip())      # the text lives in strings.js (ZS-I18N-A)
+    text = strings_map().get(ref.group(1), "") if ref else note.group(1)
+    return [] if f'"{m.group(1)}"' in text else [
         f'site/js/lib/dom.js: LOCAL_NOTE does not name the helper temporary folder prefix "{m.group(1)}"']
 
 # --- secret scan (ZS-FIX1): tree and git history; prints the file or commit and the pattern name, never the value ---
@@ -452,6 +466,13 @@ def claim_files():
         out += sorted(ROOT.glob(pat))
     return out
 
+def claim_text(path):
+    """The text a ledger row may point into: the file, plus the strings file when the file is a screen (ZS-I18N-A)."""
+    t = path.read_text()
+    if rel(path).startswith(("site/js/screens/", "site/js/lib/dom.js")):
+        t += "\n" + "\n".join(strings_map().values())
+    return t
+
 def check_claims():
     plan, ledger = ROOT / "docs/PLAN.md", ROOT / "docs/CLAIMS.md"
     if not plan.exists() or not ledger.exists():
@@ -471,7 +492,7 @@ def check_claims():
             continue
         kid, f, frag, fact, status, shown = r
         path = ROOT / f
-        if not path.exists() or frag not in path.read_text():
+        if not path.exists() or frag not in claim_text(path):
             errs.append(f"docs/CLAIMS.md: {kid}: fragment not found in {f} (copy reworded? re-check the claim)")
             continue
         frags.setdefault(f, []).append(frag)
@@ -494,11 +515,14 @@ def check_claims():
             if shown == "gap":
                 continue
             m = re.match(r"hedge: (.+)$", shown)
-            if not m or m.group(1) not in path.read_text():
+            if not m or m.group(1) not in claim_text(path):
                 errs.append(f"docs/CLAIMS.md: {kid}: {status} needs a hedge found in {f} or the shown-as value gap")
-    for f in claim_files():
-        marks = frags.get(rel(f), [])
-        for n, line in enumerate(f.read_text().splitlines(), 1):
+    all_marks = [fr for v in frags.values() for fr in v]
+    scan = [(f, f.read_text().splitlines(), frags.get(rel(f), [])) for f in claim_files()]
+    if (SITE / "js" / "strings.js").exists():                     # the screens' sentences now live here
+        scan.append((SITE / "js" / "strings.js", list(strings_map().values()), all_marks))
+    for f, lines, marks in scan:
+        for n, line in enumerate(lines, 1):
             if re.match(r"\s*(#|//|\*|/\*|<!--)", line):
                 continue
             spans = [(m.start(), m.end()) for fr in marks for m in re.finditer(re.escape(fr), line)]
@@ -507,11 +531,43 @@ def check_claims():
                     errs.append(f"{rel(f)}:{n}: unmarked claim near {t.group(0)!r}: add a row to docs/CLAIMS.md")
     return errs
 
+# --- strings guard (ZS-I18N-A): the screens hold no literal sentence; every sentence lives in site/js/strings.js ---
+_STR = re.compile(r"""(?P<q>["'`])(?P<s>(?:\\.|(?!(?P=q)).)*)(?P=q)""")
+_CODEY = re.compile(r"[A-Za-z]+Error|Manifest\.plist|Manifest\.db|curl .*|\s*\| zsh.*")
+
+def literal_text(s):
+    """True when a string literal is on-screen English (a sentence, or a capitalised word), not a selector, class or code."""
+    if "${" in s:
+        return True
+    if not re.search(r"[A-Za-z]{2}", s) or s.startswith(("#", ".", "[", "http", "/", "../", "./")) or _CODEY.fullmatch(s):
+        return False
+    if s != s.strip():
+        return True                                  # a fragment that a screen joins to a number or a name
+    if " " in s.strip():
+        return not re.fullmatch(r"[a-z0-9_\-. #>\[\]=:\"']+", s)
+    return bool(re.match(r"[A-Z][a-z]{2,}", s)) or s != s.strip()
+
+def check_strings():
+    errs = []
+    files = sorted((SITE / "js" / "screens").glob("*.js")) + [SITE / "js" / "lib" / "dom.js", SITE / "js" / "app.js"]
+    for f in files:
+        if not f.exists():
+            continue
+        for n, line in enumerate(f.read_text().splitlines(), 1):
+            if line.lstrip().startswith(("//", "*", "/*", "import")):
+                continue
+            if re.search(r"plural\([^)]*['\"]", line):
+                errs.append(f"{rel(f)}:{n}: plural() with a literal word: use T.* for the singular and plural forms")
+            for m in _STR.finditer(line):
+                if literal_text(m.group("s")):
+                    errs.append(f"{rel(f)}:{n}: literal text {m.group('s')[:40]!r}: move it to site/js/strings.js")
+    return errs
+
 CHECKS = [("parse", check_parse), ("size", check_size), ("bytes", check_bytes),
           ("manifest", check_manifest), ("network", check_network), ("dashes", check_dashes),
           ("vendor", check_vendor), ("shell", check_shell), ("helper", check_helper), ("data", check_data),
           ("note", check_note), ("secrets", check_secrets),
-          ("parse-extra", check_parse_extra), ("lint", check_lint), ("claims", check_claims)]
+          ("parse-extra", check_parse_extra), ("lint", check_lint), ("claims", check_claims), ("strings", check_strings)]
 
 def main():
     failed = 0

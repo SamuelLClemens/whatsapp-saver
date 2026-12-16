@@ -1,6 +1,7 @@
 // Router and boot. One module per screen lives in js/screens/. Keep this file under 300 lines.
 import { initUpdates, currentVersion } from "./lib/update.js";
 import { session } from "./lib/session.js";
+import { T } from './strings.js';
 
 const ROUTES = {
   "/": () => import("./screens/home.js"),
@@ -25,7 +26,7 @@ async function show() {
   } catch (err) {
     view.replaceChildren();
     const p = document.createElement("p");
-    p.textContent = "This screen could not be loaded. Reload the page to try again.";
+    p.textContent = T.app_this_screen_could_not;
     view.append(p);
   }
   const h1 = view.querySelector("h1");
@@ -49,7 +50,7 @@ initUpdates({
   // Work in progress: a backup held in memory, or any typed text on the page. A reload would lose it.
   isBusy() {
     if (session.backup || session.listing) return true;
-    return [...document.querySelectorAll("input, textarea")].some((e) => e.type !== "file" && e.type !== "checkbox" && e.type !== "radio" && e.value !== "");
+    return [...document.querySelectorAll(T.app_input_textarea)].some((e) => e.type !== "file" && e.type !== "checkbox" && e.type !== "radio" && e.value !== "");
   },
   onBusy() {
     document.getElementById("update-note").hidden = false;
