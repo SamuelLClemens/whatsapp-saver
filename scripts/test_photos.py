@@ -56,6 +56,7 @@ def build(base):
             p.write_bytes(f"invented-{n}".encode() * (n + 2))
             names.add(p.name)
             if is_media: media.add(str(p))
+    (saved / ".zimsaved-names").write_text("zimsaved names scheme=1\n")           # names marker (ZS-NAMES-D): never imported, never counted
     (saved / "Garden Club" / ".hidden.jpg").write_bytes(b"x")                 # hidden: never sent
     outside = base / "outside"; outside.mkdir()
     (outside / "leak.jpg").write_bytes(b"leak" * 5)

@@ -59,6 +59,41 @@ function splitName(file) {
   return dot > 0 ? [file.slice(0, dot), file.slice(dot)] : [file, ''];
 }
 
+// ---- names marker (slice ZS-NAMES-D, docs/names.md) ----
+export const NAMES_MARKER = '.zimsaved-names';
+const NAMES_SCHEME = 1; // the naming this release writes; a folder with no marker counts as scheme 1
+
+/**
+ * Read the names marker of a chosen folder and write it when it is missing. Never renames or moves anything.
+ * Returns { scheme, wrote }. Throws an error with name 'NamesSchemeError' when the folder was made with a
+ * naming this release does not know (a newer release), or when the marker is not a plain file or is unreadable
+ * text, so names of two schemes are never mixed in one folder.
+ */
+export async function ensureNamesMarker(root) {
+  let handle = null;
+  try {
+    handle = await root.getFileHandle(NAMES_MARKER);
+  } catch (e) {
+    if (e.name === 'NotFoundError') handle = null;
+    else if (e.name === 'TypeMismatchError') throw Object.assign(new Error('The names marker is not a file'), { name: 'NamesSchemeError' });
+    else throw e;
+  }
+  if (handle) {
+    const f = await handle.getFile();
+    const text = f.size <= 200 && f.text ? await f.text() : f.size <= 200 ? new TextDecoder().decode(await f.arrayBuffer()) : null;
+    const m = text === null ? null : /^zimsaved names scheme=([0-9]{1,6})\s*$/.exec(text);
+    if (!m) throw Object.assign(new Error('The names marker cannot be read'), { name: 'NamesSchemeError' });
+    const scheme = Number(m[1]);
+    if (scheme !== NAMES_SCHEME) throw Object.assign(new Error('The folder uses naming scheme ' + scheme), { name: 'NamesSchemeError' });
+    return { scheme, wrote: false };
+  }
+  const h = await root.getFileHandle(NAMES_MARKER, { create: true });
+  const w = await h.createWritable();
+  await w.write(new TextEncoder().encode('zimsaved names scheme=' + NAMES_SCHEME + '\n'));
+  await w.close();
+  return { scheme: NAMES_SCHEME, wrote: true };
+}
+
 /**
  * Writer over a FileSystemDirectoryHandle. Creates the folders. Never overwrites: a file that already
  * exists with the same size is skipped (so a second run resumes); one with another size is left alone

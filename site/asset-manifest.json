@@ -1,5 +1,5 @@
 {
- "version": "7d9eb63593",
+ "version": "33faf3971d",
  "files": {
   "index.html": "f9de535c3c10",
   "sw.js": "b57580de0b89",
@@ -17,7 +17,7 @@
   "js/lib/icons.js": "04677d2950b5",
   "js/lib/ics.js": "10a475b8fd17",
   "js/lib/report.js": "c1a43452bdce",
-  "js/lib/save.js": "910c1468da20",
+  "js/lib/save.js": "9a4ae8da409a",
   "js/lib/session.js": "b03c45f69025",
   "js/lib/sha256.js": "e63d918824b4",
   "js/lib/update.js": "61bd8ca7cb49",
@@ -28,7 +28,7 @@
   "js/screens/home.js": "fb72b132ec20",
   "js/screens/notfound.js": "48d431dafca0",
   "js/screens/pick.js": "239318a3daaa",
-  "js/screens/progress.js": "d8334150381f",
+  "js/screens/progress.js": "76a3516fd29b",
   "manifest.webmanifest": "98d6a240c6a3",
   "icons/icon.svg": "050eebbdfd7a"
  }

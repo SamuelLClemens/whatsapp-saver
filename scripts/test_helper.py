@@ -201,13 +201,15 @@ def snapshot(folder):
     return snap, xa
 
 REPORT = "Zimsaved copy report.csv"
+MARKER = ".zimsaved-names"
+MARKER_TEXT = "zimsaved names scheme=1\n"
 
 def tree(folder):
     """The media files of an output folder. The verified-copy report is not media: it has its own checks."""
     out = {}
     if not Path(folder).exists(): return out
     for p in sorted(Path(folder).rglob("*")):
-        if p.is_file() and not (p.parent == Path(folder) and p.name == REPORT):
+        if p.is_file() and not (p.parent == Path(folder) and p.name in (REPORT, MARKER)):
             out[unicodedata.normalize("NFC", p.relative_to(folder).as_posix())] = p.read_bytes()
     return out
 
@@ -354,7 +356,7 @@ def run_all(sandbox, has_plutil):
                  "Every copy was read again and matches the backup.", "Report: " + REPORT):
         check(f"run 1: says '{want}'", want in r0.stdout, r0.stdout)
     check("run 1: nothing but the media tree and the report is in the folder (no part files)",
-          sorted(p.name for p in out1.iterdir() if p.is_file()) == [REPORT])
+          sorted(p.name for p in out1.iterdir() if p.is_file()) == sorted([MARKER, REPORT]))
     check("run 2: the report is unchanged by a second run", norm_report(rep1.read_text(encoding="utf-8")) == expected_report(expected))
     rv = run(["--backup", str(backup), "--out", str(out1), "--verify", "--no-open"], home, tmpd)
     check("verify mode: exit 0, copies nothing, every file matches", rv.returncode == 0 and "Check only: nothing was copied." in rv.stdout
@@ -388,6 +390,42 @@ def run_all(sandbox, has_plutil):
     # a dry run proves nothing, so it must not claim to
     # the output with a damaged copy must not leak names or file names either
     check("verify output holds no chat names, numbers or file names", not any(s_ in rd.stdout + rd.stderr + rv.stdout for s_ in SECRETS))
+
+    # 2c. the names marker (slice ZS-NAMES-D): scheme 1 is written, a folder with none counts as scheme 1,
+    # a scheme this version does not know is refused, a linked or unreadable marker is refused
+    mk = out1 / MARKER
+    check("names marker: written by run 1, owner-only, holds the scheme and no chat names",
+          mk.is_file() and mk.read_text() == MARKER_TEXT and (mk.stat().st_mode & 0o777) == 0o600
+          and not any(s_ in mk.read_text() for s_ in SECRETS) and not list(out1.glob(MARKER + "*.part")))
+    mk_before = mk.stat().st_mtime_ns
+    check("names marker: a second run leaves it as it is", mk.stat().st_mtime_ns == mk_before)
+    out2m = sandbox / "out2m"
+    shutil.copytree(out1, out2m); (out2m / MARKER).unlink()
+    r = run(["--backup", str(backup), "--out", str(out2m), "--no-open"], home, tmpd)
+    check("names marker: an earlier folder with no marker counts as scheme 1 (all skipped, marker added, nothing renamed)",
+          r.returncode == 0 and "Skipped (already saved): 21" in r.stdout and (out2m / MARKER).read_text() == MARKER_TEXT
+          and tree(out2m) == expected, r.stdout + r.stderr)
+    out2n = sandbox / "out2n"
+    shutil.copytree(out1, out2n); (out2n / MARKER).write_text("zimsaved names scheme=2\n")
+    snap_n = tree(out2n)
+    r = run(["--backup", str(backup), "--out", str(out2n), "--no-open"], home, tmpd)
+    check("names marker: scheme 2 is refused with exit 1, nothing copied, marker untouched",
+          r.returncode == 1 and "different version" in r.stderr and tree(out2n) == snap_n
+          and (out2n / MARKER).read_text() == "zimsaved names scheme=2\n", r.stdout + r.stderr)
+    out2o = sandbox / "out2o"
+    shutil.copytree(out1, out2o); (out2o / MARKER).write_text("garbage\n")
+    r = run(["--backup", str(backup), "--out", str(out2o), "--no-open"], home, tmpd)
+    check("names marker: unreadable text is refused with exit 1", r.returncode == 1 and "cannot be read" in r.stderr, r.stdout + r.stderr)
+    out2l = sandbox / "out2l"
+    shutil.copytree(out1, out2l); (out2l / MARKER).unlink(); os.symlink(str(sandbox / "elsewhere"), str(out2l / MARKER))
+    r = run(["--backup", str(backup), "--out", str(out2l), "--no-open"], home, tmpd)
+    check("names marker: a link is refused with exit 1 and its target is not created",
+          r.returncode == 1 and "link" in r.stderr and not (sandbox / "elsewhere").exists(), r.stdout + r.stderr)
+    out2d = sandbox / "out2d"
+    shutil.copytree(out1, out2d); (out2d / MARKER).unlink()
+    run(["--backup", str(backup), "--out", str(out2d), "--dry-run", "--no-open"], home, tmpd)
+    run(["--backup", str(backup), "--out", str(out2d), "--verify", "--no-open"], home, tmpd)
+    check("names marker: a dry run and a check do not write it", not (out2d / MARKER).exists())
 
     # 3. dry run writes nothing
     out3 = sandbox / "out3"

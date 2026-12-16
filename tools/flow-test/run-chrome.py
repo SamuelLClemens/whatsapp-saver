@@ -130,7 +130,12 @@ class Run:
         self.c.value("Object.assign(window.__t, { inName: %s, outName: %s, delay: %d })" % (json.dumps(inn), json.dumps(out), delay))
 
     def tree(self, name):
-        return json.loads(self.c.value("__t.tree(%s).then(JSON.stringify)" % json.dumps(name), wait=True))
+        """The files of a written folder. The names marker (ZS-NAMES-D) is taken out and kept in self.markers."""
+        t = json.loads(self.c.value("__t.tree(%s).then(JSON.stringify)" % json.dumps(name), wait=True))
+        if not hasattr(self, "markers"):
+            self.markers = {}
+        self.markers[name] = t.pop(".zimsaved-names", None)
+        return t
 
     def text(self, sel):
         return self.c.value("__t.text(%s)" % json.dumps(sel))
@@ -240,6 +245,8 @@ def flow_folder(run, label, inn, out, exp_tree, password=None, expect_saved=None
     check(label + ": saved/skipped/failed = %s/%s/0" % (expect_saved if expect_saved is not None else total_files, expect_skipped),
           (saved, skipped, failed) == (expect_saved if expect_saved is not None else total_files, expect_skipped, 0), (saved, skipped, failed))
     got = run.tree(out)
+    check(label + ": the names marker (scheme 1) is in the folder, and its hash is of that one line",
+          run.markers.get(out) == hashlib.sha256(b"zimsaved names scheme=1\n").hexdigest() + ":24", run.markers.get(out))
     check(label + ": the saved tree has exactly the expected names and SHA-256", got == exp_tree,
           "extra %s missing %s differ %s" % (len(set(got) - set(exp_tree)), len(set(exp_tree) - set(got)),
                                               len([k for k in got if k in exp_tree and got[k] != exp_tree[k]])))
