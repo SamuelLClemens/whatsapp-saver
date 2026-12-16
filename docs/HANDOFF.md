@@ -1,20 +1,16 @@
-# Handoff: 2026-12-14 (score, plan, ZS-FIX1, ZS-MEASURE, ZS-UX1)
+# Handoff: 2026-12-16 (week of 2026-12-14, all buildable slices shipped)
 
 ## Where things stand
-- Score: `docs/SCORE-2026-12-14.md` (12 of 16 criteria scored, average 6.92; C1, C2, C3 UNKNOWN, C8 N/A). Measurements: `docs/MEASURE-2026-12-14.md`. Plan to reach 9: bottom of `docs/PLAN.md`.
-- Shipped this week: score and plan (PR 33), ZS-FIX1 (PR 34: note names `zimsaved-work`, secret scan and note guards, CI concurrency and timeouts, retry after an aborted write), ZS-MEASURE and ZS-UX1 (PR 35: start buttons on the first phone screen).
-- Earlier: ZS-UPD1 update delivery proven on old copies, ZS-DEPLOY-DOC, ZS-ZIP64, ZS-PWD, ZS-GUARDS, ZS-DEL1 copy report, ZS-P1 to ZS-P7, S1 to S8a.
-- Guards: `python3 scripts/check.py` 15 of 15 (parse-extra and lint added by ZS-GUARDS and ZS-LINT, claims by ZS-T16, 2026-12-16). Browser tests (local and CI): flow 88, a11y 228, helper page 24, update 95 (ZS-UPDATE, `docs/UPDATE-PROOF-2026-12-16.md`).
+- Score: `docs/SCORE-2026-12-14.md`: 13 of 16 scored, average 7.15 (C1, C2 UNKNOWN, C8 N/A). Measurements: `docs/MEASURE-2026-12-14.md`. Plan: bottom of `docs/PLAN.md`.
+- Merged this week: PRs 33 to 43 (score and plan; ZS-FIX1; ZS-MEASURE and ZS-UX1; ZS-DOCS; ZS-HDR and ZS-M2; ZS-UX2; ZS-SYN; ZS-GUARDS and ZS-LINT; ZS-WALK; ZS-PWD and ZS-B7; ZS-UPDATE and ZS-T16). Main held 893db1c when written.
+- Guards: `python3 scripts/check.py` 15 of 15. Browser tests (local and CI): flow 122, a11y 228, helper page 24, update 95, password and WAL tests. Headers: 8 of 8 served by a local server.
+- NOT DEPLOYED: no host exists, so live headers, Lighthouse and phone proof are UNKNOWN. Walkthrough ready: `docs/WALKTHROUGH-DEPLOY.md`.
 
-## Open, needs the owner (owner desk file, "Zimsaved master, 2026-12-14")
-First run on a real backup (U1 to U6, U8); hosting walkthrough (G3); notice texts OK (D21) and counsel wording; CI-only test tool for WebKit, Firefox and Lighthouse (ZS-XBROWSER); languages; deleting the old worktree and merged branches.
+## Open, needs the owner (owner desk file, sections "Zimsaved")
+First real-backup run (U1 to U6, U8); Cloudflare Pages connection and subdomain (G3); notice texts and counsel wording (D21, ZT-1 to ZT-4); CI-only test tool (ZS-XBROWSER); languages; deleting old worktrees and merged branches.
 
 ## Not done, no owner step
-Held back on purpose (decision for the owner): ZS-NAMES. Making the helper and the web page write the same names would rename files for people who already saved with either route, so a second run would save duplicates. ZS-I18N-A moves strings only and lifts no score while the language decision (C8) is open. ZS-DEL2 needs the owner's OK on texts.
-
-## Known
-- The cancel-timing flake was reproduced once in CI; cause inferred (stray empty entry after an aborted write), retry added, not proven over many runs.
-- Real backup, Safari, Firefox, phone, VoiceOver: unproven. Nothing is deployed.
+ZS-NAMES held (renaming breaks resume of earlier output; design a version marker first, I23). ZS-I18N-A lifts no score while C8 is open. 4 Ubuntu helper-test skips remain (I24). Flake fix unproven over many runs (I25).
 
 ## Next session prompt
-> Model: Sonnet. Effort: medium. Open in: Whatsapp-saver. Read CLAUDE.md and docs/HANDOFF.md. Check the owner desk file for answers (real backup run, hosting, notices, CI test tool, languages). Build the slice they unlock: ZS-XBROWSER, ZS-DEPLOY, ZS-NOTICES or ZS-I18N. Done when `check.py` is all ok and the PR is merged.
+> Model: Sonnet. Effort: medium. Open in: Whatsapp-saver. Read CLAUDE.md and docs/HANDOFF.md. Check the owner desk file for answers, then build the slice they unlock: ZS-DEPLOY, ZS-REAL, ZS-NOTICES, ZS-XBROWSER or ZS-I18N. Done when `check.py` is all ok and the PR is merged.
