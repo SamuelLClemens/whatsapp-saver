@@ -50,12 +50,10 @@ def main():
         check("zip: no bad CRC", z.testzip() is None)
         check("zip: every file equals its source", all(z.read(f"{B.FOLDER}/{n}") == (ROOT / "helper" / n).read_bytes() for n in B.SCRIPTS + B.WRAPPERS))
 
-    # unpack with the real tools (macOS only)
+    # unpack with the real tools: unzip (macOS and Linux runners ship Info-ZIP unzip) and ditto (macOS only, skipped elsewhere)
     for tool, argv in (("/usr/bin/unzip", ["/usr/bin/unzip", "-q", "-o", str(zp), "-d"]), ("/usr/bin/ditto", ["/usr/bin/ditto", "-x", "-k", str(zp)])):
         if not os.path.exists(tool):
             skip(f"unpack with {tool}", "tool absent on this machine"); continue
-        if tool.endswith("unzip") and sys.platform != "darwin":
-            skip("unpack with /usr/bin/unzip", "not macOS"); continue
         d = Path(tempfile.mkdtemp(prefix="wa-zip-"))
         try:
             r = subprocess.run(argv + [str(d)], capture_output=True, text=True)
