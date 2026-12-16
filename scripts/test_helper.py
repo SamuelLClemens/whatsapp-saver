@@ -275,10 +275,16 @@ PREFIX = "zimsaved-work."                 # the helper's temporary folder; "wa-s
 def leftovers(tmpdir): return sorted(p.name for p in list(Path(tmpdir).glob(PREFIX + "*")) + list(Path(tmpdir).glob("wa-saver.*")))
 
 def web_text(name):
-    """The two warning texts exactly as site/js/screens/progress.js has them."""
+    """The two warning texts as site/js/screens/progress.js shows them (the sentences live in site/js/strings.js)."""
+    import json
     src = (ROOT / "site" / "js" / "screens" / "progress.js").read_text(encoding="utf-8")
-    m = re.search(r"'wal-warning';.*?\? '((?:[^'\\]|\\.)*)'\s*:\s*'((?:[^'\\]|\\.)*)', 'error'", src, re.S)
-    return m.group(1 if name == "absent" else 2) if m else None
+    m = re.search(r"'wal-warning';.*?\?\s*T\.(\w+)\s*:\s*T\.(\w+), 'error'", src, re.S)
+    if not m:
+        return None
+    key = m.group(1 if name == "absent" else 2)
+    strings = (ROOT / "site" / "js" / "strings.js").read_text(encoding="utf-8")
+    t = re.search(r"^  " + key + r": (\".*\"),$", strings, re.M)
+    return json.loads(t.group(1)) if t else None
 
 SECRETS = ["Garden", "Zoë", "Brien", "Plans", "5550101", "1203630001", "u1.jpg", "orphan", "trick", "hidden"]
 
