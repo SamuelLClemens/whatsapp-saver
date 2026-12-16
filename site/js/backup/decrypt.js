@@ -277,7 +277,8 @@ function emit(onProgress, event) {
 /**
  * Open a backup. Returns { encrypted, getSource, stats }.
  *  getRawSource(path): byte source of a stored file, or null.
- *  password: needed only for an encrypted backup; typed each time, never kept.
+ *  password: needed only for an encrypted backup; typed each time, never kept. A Uint8Array (the encoded
+ *    field) is zeroed when this call ends; a string is only dropped (JavaScript cannot wipe a string).
  *  options.onProgress(event): stages 'keybag', 'stretching' { rounds, estimatedMs }, 'stretched'
  *    { ms }, 'unwrapping' { done, total }, 'unlocked', 'manifest', 'ready' { files }.
  *  options.domains: which domains of Manifest.db to make readable (default: the chat app's). null
@@ -287,6 +288,15 @@ function emit(onProgress, event) {
  * BackupCryptoError. None of them carries the password.
  */
 export async function openBackup(getRawSource, password, options = {}) {
+  try {
+    return await openBackupInner(getRawSource, password, options);
+  } finally {
+    // Whatever way this ends (opened, wrong password, damaged backup), bytes of a password are wiped.
+    if (password instanceof Uint8Array) password.fill(0);
+  }
+}
+
+async function openBackupInner(getRawSource, password, options) {
   const plistSource = await getRawSource('Manifest.plist');
   let plist = null;
   if (plistSource) plist = await readPlistFile(plistSource, 'Manifest.plist');

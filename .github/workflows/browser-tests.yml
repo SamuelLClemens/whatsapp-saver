@@ -44,6 +44,12 @@ jobs:
       - name: Decrypt test in the browser (headless Chrome)
         if: ${{ always() }}
         run: python3 tools/decrypt-test/run-chrome.py
+      - name: Password lifetime test (heap snapshot after unlock, headless Chrome)
+        if: ${{ always() }}
+        run: python3 tools/flow-test/run-password.py
+      - name: Write-ahead log warnings on the list screen (headless Chrome)
+        if: ${{ always() }}
+        run: python3 tools/flow-test/run-wal.py
       - name: Memory test on a large synthetic file (headless Chrome)
         if: ${{ always() }}
         run: python3 tools/memory-test/run-chrome.py --mib 512 --limit-mib 150

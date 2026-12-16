@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Screen test of the write-ahead log handling (slice ZS-P1, docs/wal.md) in headless Chrome. Local only.
 
-Seeds three copies of the invented plain fixture into the origin private file system (OPFS):
+Seeds copies of the invented plain fixture into the origin private file system (OPFS):
   in-wal      the whole fixture: the -wal is replayed, the chat that exists only in it is listed, no warning
   in-nowal    the -wal is listed in Manifest.db but its file is missing: a warning on the list screen
   in-badwal   the -wal is damaged (first byte changed): the same warning
+  in-cutwal   the -wal is there but its last frame stops part way (100 bytes cut off): the same warning
   in-nowalrow Manifest.db lists no -wal at all (fixture-out/manifest-without-wal.db): a warning of its own
 and drives the real pick and list screens at 375 and 1280 px, light and dark, with screenshots. Also checks
 that every request of the run went to the same origin. Reuses the driver class of run-chrome.py.
@@ -38,7 +39,7 @@ def wal_path():
 
 def seed(run, files, wal):
     rest = [f for f in files if f != wal]
-    for dest, fl in (("in-wal", files), ("in-nowal", rest), ("in-badwal", rest), ("in-nowalrow", rest)):
+    for dest, fl in (("in-wal", files), ("in-nowal", rest), ("in-badwal", rest), ("in-cutwal", rest), ("in-nowalrow", rest)):
         run.c.value("__t.seed(%s, '/fixture-out/backup/', %s)" % (json.dumps(dest), json.dumps(fl)), wait=True)
     run.c.value("""(async () => {
       const b = new Uint8Array(await (await fetch('/fixture-out/manifest-without-wal.db')).arrayBuffer());
@@ -47,10 +48,11 @@ def seed(run, files, wal):
     })()""", wait=True)
     run.c.value("""(async () => {
       const b = new Uint8Array(await (await fetch('/fixture-out/backup/' + %s)).arrayBuffer());
+      await __t.writeFile('in-cutwal', %s, b.slice(0, b.length - 100));
       b[0] ^= 0xff;
       await __t.writeFile('in-badwal', %s, b);
       return true;
-    })()""" % (json.dumps(wal), json.dumps(wal)), wait=True)
+    })()""" % (json.dumps(wal), json.dumps(wal), json.dumps(wal)), wait=True)
 
 
 def listing(run, folder, tag, name):
@@ -105,7 +107,7 @@ def main():
                 ok = listing(run, "in-wal", tag, "1-wal-replayed")
                 check("%s: the whole fixture reaches the list with no warning" % tag, ok["reached"] and ok["warning"] is None, ok)
                 seen = [ok]
-                for folder, name, words in (("in-nowal", "2-wal-missing", WARNING), ("in-badwal", "3-wal-damaged", WARNING),
+                for folder, name, words in (("in-nowal", "2-wal-missing", WARNING), ("in-badwal", "3-wal-damaged", WARNING), ("in-cutwal", "3b-wal-cut-short", WARNING),
                                             ("in-nowalrow", "4-wal-not-in-backup", ABSENT)):
                     r = listing(run, folder, tag, name)
                     seen.append(r)

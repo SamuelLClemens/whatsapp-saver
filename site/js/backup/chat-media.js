@@ -91,6 +91,8 @@ export async function listChatMedia(getSource) {
       try {
         db = await openSqlite(chatSource, { wal: walSource });
         walState = 'replayed';
+        // Whole frames only: a last frame that stops part way means the copy was cut short.
+        if (db.walStats && db.walStats.cutShort) warnings.push('ChatStorage.sqlite-wal ends part way through a frame: the copy looks cut short; the newest messages may be missing.');
       } catch (e) {
         if (!(e instanceof WalError) && !(e && e.name === 'DecryptError')) throw e;
         problem = 'ChatStorage.sqlite-wal could not be read: ' + e.message;
