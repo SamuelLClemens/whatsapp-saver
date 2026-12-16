@@ -198,6 +198,8 @@ def save_and_wait(run, timeout=120):
 
 
 def stat(run, id_):
+    # the route changes before the screen module has loaded and drawn: wait for the element (harness race, seen at load)
+    run.until("!!document.getElementById(%s)" % json.dumps(id_), 15)
     return run.text("#" + id_)
 
 
@@ -355,6 +357,26 @@ def main():
         run.load()
         seed(run)
         check("the page is visible (document.hidden is false)", run.c.value("document.hidden") is False)
+        if "--cancel-only" in sys.argv:
+            # I25: repeat only the cancel check (section 5) N times, each in a fresh folder; prints pass and fail counts.
+            n = int(sys.argv[sys.argv.index("--repeat") + 1]) if "--repeat" in sys.argv else 10
+            for i in range(n):
+                out = "out-cancel-%d" % i
+                pick_plain_folder(run, "in-plain", out, delay=40)
+                reach_progress(run)
+                tick_all(run)
+                run.click("#save")
+                run.until("document.querySelector('#cancel') && document.querySelector('progress') && document.querySelector('progress').value >= 3", 30)
+                run.click("#cancel")
+                stopped = run.until("location.hash === '#/done' && document.querySelector('h1').textContent === 'Stopped'", 30)
+                saved1, left = num(stat(run, "n-saved")), num(stat(run, "n-left"))
+                part = run.tree(out)
+                ok = bool(stopped) and 0 < saved1 < len(tree_plain) and left > 0 and saved1 + left == len(tree_plain) \
+                    and len(part) == saved1 and all(tree_plain.get(k) == v for k, v in part.items())
+                check("cancel run %d of %d (saved %s, left %s)" % (i + 1, n, saved1, left), ok, (stopped, saved1, left, len(part)))
+                run.go("#/")
+            print("%d of %d cancel runs passed" % (total - failures, total))
+            return 0 if failures == 0 else 1
         check("home has the start button", run.c.value("!!document.querySelector('a.btn[href=\"#/guide\"]')") is True)
         run.go("#/guide")
         check("guide: numbered steps and the Library note",

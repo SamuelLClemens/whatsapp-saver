@@ -1,43 +1,44 @@
 // Guide screen: how to make a Finder backup and find its folder, with the honest note about ~/Library.
 import { el, linkButton } from '../lib/dom.js';
 import { pictureSteps, headingWithIcon } from '../lib/icons.js';
+import { T } from '../strings.js';
 
 export function render(root) {
   root.append(
-    el('h1', 'Make a backup of your iPhone'),
-    el('p', 'You only need to do this once. These steps are for a Mac. The tool only reads the backup. It never changes it and never touches your phone.'),
+    el('h1', T.guide_make_a_backup_of),
+    el('p', T.guide_you_only_need_to),
   );
 
-  root.append(el('h2', '1. Make the backup'));
+  root.append(el('h2', T.guide_1_make_the_backup));
   root.append(pictureSteps([
-    ['Connect the iPhone to the Mac with its cable. Unlock the phone. If it asks "Trust this computer?", tap Trust.', 'cable'],
-    ['Open Finder. In the left sidebar, under Locations, click your iPhone.', 'finder'],
-    ['On the General tab, under Backups, choose "Back up all of the data on your iPhone to this Mac".', 'option'],
-    ['Look at the box "Encrypt local backup". If it is ticked, the backup has a password and this tool will ask for it. If you do not remember that password, nobody can open the backup, and neither can this tool. Leaving the box empty is fine.', 'lock'],
-    ['Click "Back Up Now" and wait until it has finished. A phone with many photos can take a long time.', 'backup'],
+    [T.guide_connect_the_iphone_to, 'cable'],
+    [T.guide_open_finder_in_the, 'finder'],
+    [T.guide_on_the_general_tab, 'option'],
+    [T.guide_look_at_the_box, 'lock'],
+    [T.guide_click_back_up_now, 'backup'],
   ]));
 
-  root.append(el('h2', '2. Find the backup folder'));
+  root.append(el('h2', T.guide_2_find_the_backup));
   root.append(pictureSteps([
-    ['In Finder, click your iPhone, then on the General tab click "Manage Backups".', 'manage'],
-    ['Hold the Control key and click the newest backup in the list. Choose "Show in Finder". The menu words can differ a little between macOS versions.', 'menu'],
-    ['Finder opens and shows a folder with a long name of letters and digits. That is your backup folder.', 'folder'],
+    [T.guide_in_finder_click_your, 'manage'],
+    [T.guide_hold_the_control_key, 'menu'],
+    [T.guide_finder_opens_and_shows, 'folder'],
   ]));
 
   const warn = el('section', null, 'card');
   warn.append(
-    headingWithIcon('h2', 'Your browser may refuse that folder', 'info'),
-    el('p', 'The backup lives inside your Library folder, which macOS protects. Your browser may say it cannot open the folder, or it may show no files in it. If that happens, make a copy first:'),
+    headingWithIcon('h2', T.guide_your_browser_may_refuse, 'info'),
+    el('p', T.guide_the_backup_lives_inside),
     pictureSteps([
-      ['In Finder, hold the Option key and drag the backup folder onto the Desktop. This makes a copy.', 'drag'],
-      ['Wait until the copy has finished. It can be as large as the data on your phone.', 'wait'],
-      ['On the next page, choose the copy on the Desktop.', 'pick'],
-      ['When you are done, move the copy to the Bin. It holds a copy of everything on your phone.', 'copy'],
+      [T.guide_in_finder_hold_the, 'drag'],
+      [T.guide_wait_until_the_copy, 'wait'],
+      [T.guide_on_the_next_page, 'pick'],
+      [T.guide_when_you_are_done, 'copy'],
     ]),
   );
   root.append(warn);
 
   const actions = el('div', null, 'actions');
-  actions.append(linkButton('I have the folder: choose it', '#/pick'), linkButton('Back', '#/', 'secondary'));
+  actions.append(linkButton(T.guide_i_have_the_folder, '#/pick'), linkButton(T.guide_back, '#/', 'secondary'));
   root.append(actions);
 }
