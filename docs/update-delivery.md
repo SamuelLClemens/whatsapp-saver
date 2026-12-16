@@ -22,6 +22,9 @@ Owner rule: every update reaches every installed copy, and an update never loses
 6. Static checks on git history: every manifest ever shipped, every registration path, every cache prefix, redirect files.
 Negative control (2026-12-11): with the old `update.js` the three busy checks fail (62 of 65). With the fix: 65 of 65.
 
+## Release 1 to release 2 proof (ZS-UPDATE, 2026-12-16)
+The same test also serves a temp copy with one changed shipped file and a manifest rebuilt by `scripts/build-manifest.py`, at 375 and 1440 px, and records the observations in `docs/UPDATE-PROOF-2026-12-16.md` (95 of 95 checks). Local only: no live host, no phone.
+
 ## Past addresses (from git history)
 | What | Value | Proved by |
 |---|---|---|

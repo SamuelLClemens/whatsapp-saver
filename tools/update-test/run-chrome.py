@@ -262,6 +262,77 @@ def scenario_busy(srv, base, cur_tree, next_tree):
         br.stop()
 
 
+def build_release_two(cur, dest):
+    """Release 2 for the proof: a temp copy of the current site with one shipped file changed and the manifest rebuilt by the
+    project's own builder (scripts/build-manifest.py, pointed at the copy). The real site/ is never touched."""
+    import importlib.util
+    shutil.copytree(cur, dest)
+    with open(dest / "css" / "app.css", "a") as f:
+        f.write("\n/* release 2 (test copy) */\n")
+    spec = importlib.util.spec_from_file_location("bm", ROOT / "scripts" / "build-manifest.py")
+    bm = importlib.util.module_from_spec(spec); spec.loader.exec_module(bm)
+    bm.SITE = dest
+    m = bm.compute()
+    (dest / "asset-manifest.json").write_text(json.dumps(m, indent=1) + "\n")
+    return dest
+
+
+def scenario_proof(srv, base, rel1, rel2, width):
+    """Release 1 to release 2 at one window width, with observations printed as 'obs' lines for docs/UPDATE-PROOF-*.md."""
+    label = f"proof-{width}"
+    print(f"-- {label}", flush=True)
+    v1, v2 = manifest_of(rel1)["version"], manifest_of(rel2)["version"]
+    check(f"{label}: release 1 and release 2 differ and release 2 was built by build-manifest.py", v1 != v2, (v1, v2))
+    srv.root = rel1
+    br, t = install_old(srv, base, rel1)
+    try:
+        t.c.call("Emulation.setDeviceMetricsOverride", width=width, height=812, deviceScaleFactor=1, mobile=width < 500)
+        time.sleep(300 / 1000)
+        ver = t.ev("const e = document.getElementById('version'); const r = e.getBoundingClientRect(); "
+                   "return { text: e.textContent, shown: r.width > 0 && r.height > 0, parent: e.parentElement.textContent };")
+        check(f"{label}: release 1 runs and the visible version line reads {v1}", ver["text"] == v1 and ver["shown"], ver)
+        print(f"obs - {label}: version line text {ver['parent']!r}, visible {ver['shown']}", flush=True)
+        check(f"{label}: no update bar before release 2 exists", t.ev("return document.getElementById('update').hidden;") is True)
+        t.ev(PLANT)
+        t.ev("window.__marker = 'same-page'; const i = document.createElement('input'); i.id = 'typed'; i.type = 'text'; "
+             "i.value = 'typed-text-canary'; document.body.append(i);")
+        srv.root = rel2
+        t.ev("document.dispatchEvent(new Event('visibilitychange'));")
+        check(f"{label}: the old open copy finds release 2 on return to the page (update bar shown)", t.until("!document.getElementById('update').hidden", 25))
+        bar = t.ev("const b = document.getElementById('update'); const r = b.getBoundingClientRect(); const g = document.getElementById('update-go').getBoundingClientRect(); "
+                   "return { text: b.innerText, left: r.left, right: r.right, vw: innerWidth, goInside: g.left >= 0 && g.right <= innerWidth && g.width > 0 };")
+        check(f"{label}: the update notice is inside the window and its button is reachable", bar["left"] >= 0 and bar["right"] <= bar["vw"] + 0.5 and bar["goInside"], bar)
+        print(f"obs - {label}: update notice text {bar['text'].splitlines()[0]!r}, window {bar['vw']} px, notice {round(bar['left'])} to {round(bar['right'])} px", flush=True)
+        time.sleep(2000 / 1000)
+        check(f"{label}: no automatic reload (same page object, version line still {v1})",
+              t.ev("return window.__marker;") == "same-page" and t.ev("return document.getElementById('version').textContent;") == v1)
+        t.ev("document.getElementById('update-go').click();")
+        time.sleep(2500 / 1000)
+        note = t.ev("const n = document.getElementById('update-note'); return { shown: !n.hidden, text: n.textContent, marker: window.__marker, "
+                    "typed: document.getElementById('typed').value };")
+        check(f"{label}: unsaved typed text: Reload pressed, no reload, text kept, reason shown",
+              note and note["shown"] and note["marker"] == "same-page" and note["typed"] == "typed-text-canary", note)
+        print(f"obs - {label}: busy reason shown: {note['text'][:60]!r}", flush=True)
+        t.ev("document.getElementById('typed').value = '';")
+        t.ev("(await import('./js/lib/session.js')).session.listing = { invented: true };")
+        t.ev("document.getElementById('update-go').click();")
+        time.sleep(2500 / 1000)
+        check(f"{label}: a backup listing held for a copy (session.listing), Reload pressed: no reload", t.ev("return window.__marker;") == "same-page")
+        t.ev("(await import('./js/lib/session.js')).session.listing = null;")
+        t.ev("document.getElementById('update-go').click();")
+        check(f"{label}: after the work is finished and the person accepts, the page runs release 2 (version line {v2})",
+              t.until("window.__marker === undefined && document.getElementById('version').textContent === %s" % json.dumps(v2), 30))
+        t.until("navigator.serviceWorker.controller && new URL(navigator.serviceWorker.controller.scriptURL).searchParams.get('v') === %s" % json.dumps(v2))
+        after = t.ev(READ)
+        for k, v in EXPECT.items():
+            check(f"{label}: {k} survived the update", after.get(k) == v, after)
+        st = t.ev(CACHE_STATE)
+        check(f"{label}: controller and cache are release 2 (zimsaved-{v2})", st["ctl"] == v2 and "zimsaved-" + v2 in st["names"], st)
+        print(f"obs - {label}: release {v1} to {v2}, caches after: {[n for n in st['names'] if n.startswith('zimsaved-')]}", flush=True)
+    finally:
+        br.stop()
+
+
 def static_checks():
     print("-- storage use and history", flush=True)
     used = {}
@@ -325,6 +396,9 @@ def main():
             scenario_update(srv, base, "old-" + label, old, cur, "whatsapp-saver-")
         scenario_update(srv, base, "next-release", cur, nxt, "zimsaved-")
         scenario_busy(srv, base, cur, nxt)
+        rel2 = build_release_two(cur, work / "release2")
+        for width in (375, 1440):
+            scenario_proof(srv, base, cur, rel2, width)
     finally:
         srv.shutdown()
         shutil.rmtree(work, ignore_errors=True)

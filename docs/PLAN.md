@@ -141,7 +141,7 @@ no first-hand test. None of these ship as a claim before slice S2 measures them.
   downloaded file, only free ways around the download (F9).
   https://developer.apple.com/forums/thread/722039 , https://developer.apple.com/forums/thread/128166 ,
   https://developer.apple.com/support/developer-id
-- F12 Routes looked at and not taken. A shared Shortcut with a shell action: reports say it
+- F12 ESTIMATED. Routes looked at and not taken. A shared Shortcut with a shell action: reports say it
   fails even with "Allow Running Scripts" on (ESTIMATED, 2 forum threads). A Homebrew tap: the
   person must install Homebrew first. A Script Editor file: no source found.
   https://developers.apple.com/forums/thread/689436
@@ -150,6 +150,14 @@ no first-hand test. None of these ship as a claim before slice S2 measures them.
   online come from third-party sites), no official bulk media export found.
 - F8 UNVERIFIED (3 sources, none official). Android keeps the media as ordinary files in
   `Android/media/com.whatsapp/WhatsApp/Media`. https://forum.fairphone.com/t/fp5-cannot-access-wa-media-folder/118716
+- F13 ESTIMATED (2026-12-16, 3 pages, one publisher). Every Apple Account gets 5 GB of free iCloud storage; the copy also says
+  syncing stops when it is full (Apple's page for that second part was not read). Sources are all Apple's own pages, so they
+  are not independent; an Apple Support Community thread says the 5 GB is per account.
+  https://www.apple.com/icloud/ , https://support.apple.com/guide/icloud/mm3d17a80e23/icloud , https://www.apple.com/by/icloud/
+- F14 UNVERIFIED. With iCloud Photos on, photos added to the Photos app on a Mac reach the iPhone. No source recorded in this
+  repository; the screen says it as a fact.
+- F15 ESTIMATED (1 source, `docs/slices/S7.md`). The first run of a script that drives Photos makes macOS ask whether Terminal may
+  control Photos; a refusal is changed under System Settings, Privacy and Security, Automation.
 
 ## Unknowns that slice S2 must measure
 - U1 Is the owner's backup encrypted (Finder's "Encrypt local backup" box)?
@@ -376,6 +384,7 @@ slice: local guards, one push, PR, merge on green, then re-score the criterion t
 | 7 | ZS-DEL2 | "Free up the phone" page after the copy check passes. Needs owner OK on texts and counsel on wording | As in the delete-after-copy list | C7 |
 | 8 | ZS-UX2 (shipped 2026-12-16) | Icons and a picture on each guide step, pressed and focus states, end screen with three next steps (check the copy, free up the phone link, calendar file). Measured in `docs/MEASURE-2026-12-14.md`; C12 9, C15 7. Wording about the phone is with counsel (owner desk). ZS-DEL2 still needs the steps themselves | Flow 122, a11y 228 | C12, C15 |
 
+- ZS-UPDATE and ZS-T16 shipped (2026-12-16, PR number in the merge commit): local proof of update delivery, release 1 to a rebuilt release 2 at 375 and 1440 px (`docs/UPDATE-PROOF-2026-12-16.md`, update test 95 of 95), and the `claims` guard (15 guards) with the ledger `docs/CLAIMS.md`; facts F13 to F15 added (iCloud and Automation claims that were on screen without a recorded status). Wording questions for counsel are in the owner desk file.
 - ZS-GUARDS and ZS-LINT shipped (2026-12-16, PR number in the merge commit): `check.py` has 14 guards; the new `parse-extra` guard parses `scripts/` and `tools/` JS, every Python file, CSS and JSON, and `lint` runs `scripts/lint.py` (dead code, unreferenced files, unused CSS variables, duplicate ids, whitespace) with the count held at 0. Gap analysis, findings and decisions: `docs/MEASURE-2026-12-14.md`, section ZS-GUARDS and ZS-LINT.
 - ZS-SYN shipped (2026-12-16, PR number in the merge commit): the 2 helper tests that skipped on Ubuntu (no `plutil`, no `xattr`) now run there on stand-ins (`plutil` written by the test with plistlib, `os.listxattr`); the invented encrypted backup (`make_fixture.py --encrypted`, `test_decrypt.js`) already ran in CI. A stand-in proves the code path, not that Apple's real tool or format matches: that stays ZS-REAL.
 - ZS-PWD and ZS-B7 shipped (2026-12-16, PR number in the merge commit): the password is encoded to bytes at the field and the bytes are zeroed on every way out (`docs/password.md`, with the limit: strings and the browser's own copies cannot be wiped); proof is a Node test of the zeroed array and a Chrome heap-snapshot test with a positive control (`tools/flow-test/run-password.py`). The helper never takes a password. B7: the helper and the web page already warned on a missing or damaged `-wal` (ZS-P1, helper work of PR 24) and the helper already used `zimsaved-work.*` with a sweep of both names (ZS-FIX1, I9); this slice adds the "cut short" case to both (`docs/wal.md`). Temp folder not renamed again: `check_note()` and `LOCAL_NOTE` already agree on `zimsaved-work`.
