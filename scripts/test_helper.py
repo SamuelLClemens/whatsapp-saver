@@ -150,6 +150,8 @@ def build_backup(dest, tmp, encrypted=False, binary_plist=False, with_chat_app=T
             put(DOMAIN, "ChatStorage.sqlite-wal", cdb["ChatStorage.sqlite-wal"])
         elif wal == "damaged":                                # listed and on disk, but the header is wrong
             put(DOMAIN, "ChatStorage.sqlite-wal", b"\x00" * 4 + cdb["ChatStorage.sqlite-wal"][4:])
+        elif wal == "cut-short":                              # whole file but its last frame stops part way
+            put(DOMAIN, "ChatStorage.sqlite-wal", cdb["ChatStorage.sqlite-wal"][:-100])
         elif wal == "file-missing":                           # listed in the index, file not in the backup
             put(DOMAIN, "ChatStorage.sqlite-wal", b"", on_disk=False)
         # wal == "absent": not listed at all
@@ -540,7 +542,7 @@ def run_all(sandbox, has_plutil):
     check("WAL texts: both warning texts were found in progress.js", all(wtxt.values()), wtxt)
     check("WAL present: no warning on the normal fixture", wtxt["absent"] not in r0.stdout and wtxt["damaged"] not in r0.stdout)
     for case, key, label in (("absent", "absent", "listed nowhere"), ("file-missing", "damaged", "listed but its file is missing"),
-                             ("damaged", "damaged", "bad header")):
+                             ("damaged", "damaged", "bad header"), ("cut-short", "damaged", "last frame cut short")):
         wb, _ = build_backup(sandbox / "Backup" / ("WAL-" + case), sandbox, binary_plist=False, wal=case)
         rw = run(["--backup", str(wb), "--out", str(sandbox / ("outw-" + case)), "--no-open"], home, tmpd)
         other = "damaged" if key == "absent" else "absent"

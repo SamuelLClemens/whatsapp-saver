@@ -47,7 +47,7 @@ export async function readWal(source) {
   if (!source || typeof source.read !== 'function' || typeof source.size !== 'number') {
     throw new WalError('a byte source { size, read } is required');
   }
-  const stats = { frames: 0, committedFrames: 0, ignoredFrames: 0, pages: 0 };
+  const stats = { frames: 0, committedFrames: 0, ignoredFrames: 0, pages: 0, cutShort: false };
   if (source.size === 0) return { pageSize: 0, dbSize: 0, frames: new Map(), stats };
   if (source.size < HEADER) throw new WalError('the WAL file is shorter than its header');
   const head = await source.read(0, HEADER);
@@ -70,6 +70,8 @@ export async function readWal(source) {
 
   const frameSize = FRAME_HEADER + pageSize;
   const total = Math.floor((source.size - HEADER) / frameSize);
+  // A WAL is a header plus whole frames. A last frame that stops part way means the copy was cut short.
+  stats.cutShort = (source.size - HEADER) % frameSize !== 0;
   const perRead = Math.max(1, Math.floor(MAX_READ / frameSize));
   const frames = new Map();
   const pending = new Map(); // frames of a transaction whose commit frame is not reached yet
