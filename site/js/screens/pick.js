@@ -63,7 +63,7 @@ async function enterBackupFolder(root) {
 }
 
 /** getRawSource over a FileList from <input webkitdirectory>. Paths are indexed, no file is opened. */
-export function fileListSource(files) {
+function fileListSource(files) {
   const all = new Map();
   for (const f of files) {
     const rel = f.webkitRelativePath || '';

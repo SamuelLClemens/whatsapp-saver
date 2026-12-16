@@ -67,7 +67,7 @@ Media comes first. Chat text is a later, smaller goal. iPhone first; Android and
 
 ## Verify (proof, not claims)
 - Guards: `python3 scripts/check.py` (parse, size, bytes, manifest, network, dashes, vendor, shell,
-  helper, data, note, secrets). The secrets guard reads the tree and the whole git history and prints the
+  helper, data, note, secrets, parse-extra, lint: 14 guards). `python3 scripts/lint.py` prints the lint findings (count must be 0). The secrets guard reads the tree and the whole git history and prints the
   file or commit and the pattern name, never the value.
   Must pass before a PR.
 - Parse-check edited JS: `jsc -m FILE` (no Node on this machine; `jsc` lives at

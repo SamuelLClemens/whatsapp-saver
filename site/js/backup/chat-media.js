@@ -11,7 +11,7 @@ import { readManifest } from './manifest.js';
 
 // The backup domain of the chat app. This identifier must match the backup exactly, so it keeps the app's real name.
 export const WA_DOMAIN = 'AppDomainGroup-group.net.whatsapp.WhatsApp.shared';
-export const UNSORTED = 'Unsorted';
+const UNSORTED = 'Unsorted';
 const APPLE_EPOCH_OFFSET = 978307200; // seconds from 1970-01-01 to 2001-01-01
 const MEDIA_PREFIX = 'Message/Media/';
 

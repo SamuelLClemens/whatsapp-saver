@@ -8,7 +8,7 @@ import { Sha256 } from './sha256.js';
 import { CHUNK, SaveAborted, pieces } from './save.js';
 
 export const REPORT_NAME = 'Zimsaved copy report.csv';
-export const REPORT_HEADER = 'path,bytes,sha256';
+const REPORT_HEADER = 'path,bytes,sha256';
 
 function check(signal) {
   if (signal && signal.aborted) throw new SaveAborted();

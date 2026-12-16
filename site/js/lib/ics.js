@@ -5,7 +5,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const ymd = (y, m, d) => '' + y + pad(m) + pad(d);
 
 /** The same day next month; 31 January gives the last day of February, never 3 March. */
-export function nextMonth(now) {
+function nextMonth(now) {
   let y = now.getFullYear();
   let m = now.getMonth() + 2; // 1-based month, plus one
   if (m > 12) { m = 1; y += 1; }

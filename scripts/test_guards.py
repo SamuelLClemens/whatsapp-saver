@@ -62,4 +62,63 @@ with tempfile.TemporaryDirectory() as td:
         errs = run(check.check_secrets, root)
         expect(f"planted {label} fails the secret scan", len(errs) == 1 and "x.js" in errs[0])
         expect(f"planted {label} is not printed", value not in " ".join(errs))
+
+# ZS-GUARDS: the parse-extra guard reads scripts/, tools/, Python, CSS and JSON, not only site/js.
+with tempfile.TemporaryDirectory() as td:
+    root = Path(td)
+    expect("clean tree passes parse-extra", run(check.check_parse_extra, root) == [])
+    broken = {"scripts/b.js": "function (", "tools/a/b.js": "let = ;", "scripts/b.py": "def f(:\n",
+              "tools/a/b.py": "x = (\n", "site/css/b.css": "a { color: red;", "site/css/c.css": "a { } }",
+              "site/data.json": "{\"a\": }"}
+    for rp, bad in broken.items():
+        p = root / rp; p.parent.mkdir(parents=True, exist_ok=True); p.write_text(bad)
+        expect(f"broken {rp} fails parse-extra", any(rp in e for e in run(check.check_parse_extra, root)))
+        p.unlink()
+    good = {"scripts/g.js": "const a = 1;\n", "scripts/g.py": "x = 1\n", "site/css/g.css": "/* } */ a { content: \"}\"; }\n",
+            "site/g.json": "{}"}
+    for rp, ok in good.items():
+        p = root / rp; p.parent.mkdir(parents=True, exist_ok=True); p.write_text(ok)
+    expect("valid files in every area pass parse-extra", run(check.check_parse_extra, root) == [])
+
+# ZS-LINT: each lint rule fails on a planted case and a clean tree passes.
+lint_spec = importlib.util.spec_from_file_location("lint", Path(__file__).resolve().parent / "lint.py")
+lint = importlib.util.module_from_spec(lint_spec); lint_spec.loader.exec_module(lint)
+
+def lint_rules(root):
+    lint.ROOT = root; lint.SITE = root / "site"
+    return {f[0] for f in lint.lint()}
+
+def put(root, rp, body):
+    p = root / rp; p.parent.mkdir(parents=True, exist_ok=True); p.write_text(body)
+
+with tempfile.TemporaryDirectory() as td:
+    root = Path(td)
+    put(root, "site/index.html", '<link rel="stylesheet" href="css/a.css"><script type="module" src="js/app.js"></script>')
+    put(root, "site/js/app.js", "import { used } from './lib/m.js';\nused();\n")
+    put(root, "site/js/lib/m.js", "export function used() { return 1; }\n")
+    put(root, "site/css/a.css", ":root { --c: red; }\na { color: var(--c); }\n")
+    expect("clean lint tree has no findings", lint_rules(root) == set())
+    put(root, "site/js/lib/m.js", "export function used() { return 1; }\nexport function orphan() { return 2; }\n")
+    expect("unused export is found", "unused-export" in lint_rules(root))
+    put(root, "site/js/lib/m.js", "export function used() { return 1; }\nfunction lonely() { return 2; }\n")
+    expect("unused top-level function is found", "unused-function" in lint_rules(root))
+    put(root, "site/js/lib/m.js", "export function used() { return 1; }\n")
+    put(root, "site/js/lib/stray.js", "const a = 1;\n")
+    expect("unreferenced file is found", "unreferenced-file" in lint_rules(root))
+    (root / "site/js/lib/stray.js").unlink()
+    put(root, "site/css/a.css", ":root { --c: red; --dead: blue; }\na { color: var(--c); }\n")
+    expect("unused css variable is found", "unused-css-var" in lint_rules(root))
+    put(root, "site/css/a.css", ":root { --c: red; }\na { color: var(--c); }\n")
+    put(root, "site/index.html", '<div id="x"></div><div id="x"></div><script type="module" src="js/app.js"></script><link href="css/a.css">')
+    expect("duplicate id is found", "duplicate-id" in lint_rules(root))
+    put(root, "site/index.html", '<link href="css/a.css"><script type="module" src="js/app.js"></script>')
+    for label, body in [("trailing space", "const a = 1; \n"), ("tab", "const a = 1;\n\tconst b = 2;\n")]:
+        put(root, "scripts/w.js", body)
+        expect(f"{label} in scripts/ is found", "whitespace" in lint_rules(root))
+    put(root, "helper/w.sh", "if true; then\n\techo a\nfi\n")
+    (root / "scripts/w.js").unlink()
+    expect("a tab in a helper shell file is allowed", "whitespace" not in lint_rules(root))
+    put(root, "helper/w.sh", "echo a \n")
+    expect("trailing space in a helper shell file is found", "whitespace" in lint_rules(root))
+
 sys.exit(1 if failures else 0)

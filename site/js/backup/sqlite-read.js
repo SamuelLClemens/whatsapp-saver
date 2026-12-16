@@ -115,7 +115,7 @@ function decodeValue(buf, pos, t) {
 }
 
 /** Split the column definitions out of a CREATE TABLE statement. */
-export function parseColumns(sql) {
+function parseColumns(sql) {
   if (!sql) throw new SqliteError('table has no CREATE statement');
   if (/without\s+rowid/i.test(sql)) throw new SqliteError('WITHOUT ROWID tables are not supported');
   if (/^\s*create\s+virtual/i.test(sql)) throw new SqliteError('virtual tables are not supported');
