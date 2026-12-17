@@ -14,7 +14,8 @@ body {
 .top { padding: var(--sp-4); max-width: var(--measure); width: 100%; margin: 0 auto; }
 .brand, main p > a { display: inline-flex; align-items: center; min-height: var(--tap); }
 .brand { font-weight: 700; color: var(--text); text-decoration: none; font-size: var(--fs-m); }
-main { flex: 1; width: 100%; max-width: var(--measure); margin: 0 auto; padding: var(--sp-4) var(--sp-4) var(--sp-6); overflow-wrap: anywhere; }
+/* At least one window tall: the footer starts below the window, so it does not jump when a short screen changes. */
+main { flex: 1 0 auto; min-height: 100vh; width: 100%; max-width: var(--measure); margin: 0 auto; padding: var(--sp-4) var(--sp-4) var(--sp-6); overflow-wrap: anywhere; }
 main:focus { outline: none; }
 h1 { font-size: var(--fs-xl); line-height: 1.2; margin: 0 0 var(--sp-4); }
 h2 { font-size: var(--fs-l); line-height: 1.25; margin: var(--sp-5) 0 var(--sp-3); }
@@ -56,6 +57,11 @@ progress { display: block; width: 100%; height: var(--sp-4); margin: var(--sp-3)
 .kind-name { font-weight: 600; flex: 1 1 10rem; }
 .kind-count { color: var(--muted); font-size: var(--fs-s); }
 .summary { font-weight: 600; }
+.unlock { min-height: 100vh; } /* room for the password box before it opens: the footer is never in view together with the button */
+.live { min-height: calc(var(--fs-m) * var(--lh) * 2); } /* room for two lines, so the line below stays in place */
+.ask { width: calc(100% - 2 * var(--sp-4)); max-width: 28rem; padding: var(--sp-5); color: var(--text); background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius); }
+.ask h2 { margin-top: 0; }
+.ask .actions { margin-bottom: 0; }
 .stats { display: grid; grid-template-columns: 1fr auto; gap: var(--sp-2) var(--sp-4); margin: 0 0 var(--sp-4); }
 .stats dt { margin: 0; }
 .stats dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }

@@ -9,6 +9,7 @@ export function render(root) {
   root.append(
     el("h1", T.home_save_the_photos_videos),
     el("p", T.home_this_tool_will_copy),
+    el("p", T.home_you_need_a_mac, "summary"),
   );
   // ZS-UX1: the three ways to start come right after the intro, so the first action is on the first screen of a phone.
   const actions = el("div", null, "actions");

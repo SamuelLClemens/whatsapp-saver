@@ -1,0 +1,318 @@
+#!/usr/bin/env python3
+"""Screen test of the main path (slice ZS-FLOW1) in headless Chrome, at 375 and 1440 px. Local only.
+
+Checks, with real mouse clicks and the browser's own Back:
+  - every screen opens at the top, with its heading in view;
+  - the layout shift of every screen stays at or under LIMIT, with and without the half second after a click
+    that the browser's own measure leaves out;
+  - leaving during a save asks first: the save goes on, "Keep saving" keeps it, "Stop saving" ends on the
+    Stopped screen with its counts, and a save that finishes while the question is open ends on Finished;
+  - a planted read error shows its own heading and text, never the technical message;
+  - every screen has a title of its own.
+Reuses the driver class of run-chrome.py. Needs both fixtures (scripts/make_fixture.py, and --encrypted) and the
+tool sandbox off (--no-sandbox). Options: --repeat N (layout shift in N runs), --root DIR (another checkout to
+test, for example an older version), --shots (screenshots in ~/Library/Caches/nomadic-audit/shots-flow1, outside
+the repo). Exit code 0 only when every check passes.
+"""
+import base64
+import hashlib
+import importlib.util
+import json
+import sqlite3
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("flow", str(HERE / "run-chrome.py"))
+flow = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(flow)
+cdp, check = flow.cdp, flow.check
+SHOTS = Path.home() / "Library" / "Caches" / "nomadic-audit" / "shots-flow1"
+WA = "AppDomainGroup-group.net.whatsapp.WhatsApp.shared"
+LIMIT = 0.1
+SIZES = ((375, 812), (1440, 900))
+
+# Records every layout shift with the screen it happened on, and every title the page had.
+WATCH = """
+window.__shift = []; window.__titles = [];
+new PerformanceObserver((l) => {
+  const h = document.querySelector('main h1');
+  for (const e of l.getEntries()) window.__shift.push({ at: location.hash + ' ' + (h ? h.textContent : ''), v: e.value, recent: e.hadRecentInput,
+    who: e.sources.map((s) => s.node && (s.node.id || s.node.className || s.node.nodeName)).join(',') });
+}).observe({ type: 'layout-shift', buffered: true });
+document.addEventListener('DOMContentLoaded', () => new MutationObserver(() => {
+  if (!window.__titles.includes(document.title)) window.__titles.push(document.title);
+}).observe(document.head, { childList: true, subtree: true, characterData: true }));
+"""
+
+
+def file_path(name):
+    file_id = hashlib.sha1((WA + "-" + name).encode("utf-8")).hexdigest()
+    return file_id[:2] + "/" + file_id, file_id
+
+
+def click(run, sel):
+    """A real mouse click in the middle of the element, after scrolling it into view."""
+    box = run.c.value("""(() => { const e = document.querySelector(%s); if (!e) return null; e.scrollIntoView({ block: 'center' });
+      const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()""" % json.dumps(sel))
+    if not box:
+        return False
+    for kind in ("mousePressed", "mouseReleased"):
+        run.c.call("Input.dispatchMouseEvent", type=kind, x=box[0], y=box[1], button="left", clickCount=1)
+    return True
+
+
+def back(run):
+    """The browser's own Back."""
+    h = run.c.call("Page.getNavigationHistory")
+    run.c.call("Page.navigateToHistoryEntry", entryId=h["entries"][h["currentIndex"] - 1]["id"])
+
+
+def h1(run):
+    return run.c.value("(document.querySelector('main h1') || {}).textContent")
+
+
+def arrived(run, label, hash_, cond="true"):
+    """The screen is open, at the very top, with its heading in the window."""
+    ok = run.until("location.hash === %s && document.querySelector('main h1') && document.activeElement === document.querySelector('main h1') && (%s)" % (json.dumps(hash_), cond), 60)
+    run.c.sleep(250)
+    s = json.loads(run.c.value("JSON.stringify({ y: Math.round(scrollY), top: Math.round(document.querySelector('main h1').getBoundingClientRect().top), h: innerHeight })"))
+    check("%s: opens at the top (scroll %s, heading at %s px)" % (label, s["y"], s["top"]), ok and s["y"] == 0 and 0 <= s["top"] < s["h"], (run.hash(), s))
+
+
+def bottom(run):
+    run.c.value("window.scrollTo(0, document.documentElement.scrollHeight)")
+    run.c.sleep(100)
+
+
+def snap(run, name):
+    if "--shots" not in sys.argv:
+        return
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    (SHOTS / (name + ".png")).write_bytes(base64.b64decode(run.c.call("Page.captureScreenshot", format="png", captureBeyondViewport=False)["data"]))
+
+
+def plant(run):
+    """Backups that open but cannot be listed. All from the invented fixture."""
+    files = json.loads((flow.ROOT / "fixture-out" / "expected.json").read_text())["backupFiles"]
+    db = file_path("ChatStorage.sqlite")[0]
+    for dest in ("in-nochat", "in-nofile", "in-baddb"):
+        run.c.value("__t.seed(%s, '/fixture-out/backup/', %s)" % (json.dumps(dest), json.dumps([f for f in files if f != db])), wait=True)
+    with tempfile.TemporaryDirectory() as d:
+        copy = Path(d) / "Manifest.db"
+        copy.write_bytes((flow.ROOT / "fixture-out" / "backup" / "Manifest.db").read_bytes())
+        con = sqlite3.connect(str(copy))
+        con.execute("DELETE FROM Files WHERE relativePath LIKE 'ChatStorage.sqlite%'")
+        con.commit()
+        con.close()
+        data = base64.b64encode(copy.read_bytes()).decode()
+    run.c.value("""(async () => {
+      await __t.writeFile('in-nochat', 'Manifest.db', Uint8Array.from(atob('%s'), (c) => c.charCodeAt(0)));
+      const b = new Uint8Array(await (await fetch('/fixture-out/backup/%s')).arrayBuffer());
+      b.fill(0x20, 0, 100);
+      await __t.writeFile('in-baddb', '%s', b);
+      return true;
+    })()""" % (data, db, db), wait=True)
+
+
+def pick(run, inn, out, delay=0):
+    run.set_up(inn, out, delay)
+    run.go("#/pick")
+    run.until("document.querySelector('#pick-folder')")
+    click(run, "#pick-folder")
+
+
+def walk(run, w):
+    """Every screen by real clicks, each left from its bottom, then the browser's Back."""
+    t = "%d px" % w
+    arrived(run, t + " Home", run.hash() or "")
+    for name, h in (("Guide", "#/guide"), ("Helper", "#/helper"), ("Pick", "#/pick")):
+        bottom(run)
+        click(run, "main a[href='%s']" % h)
+        arrived(run, "%s Home to %s" % (t, name), h)
+        bottom(run)
+        back(run)
+        arrived(run, "%s Back from %s to Home" % (t, name), "#/")
+    run.go("#/nope")
+    arrived(run, t + " Not found", "#/nope")
+    click(run, "main a[href='#/']")
+    arrived(run, t + " Not found to Home", "#/")
+
+
+def main_path(run, w, out, full):
+    """The encrypted fixture from the folder to the Done screen, then the guide to free up space and Back."""
+    t = "%d px" % w
+    pick(run, "in-enc", out, 2)
+    check(t + " Pick: the password box opens", run.until("__t.visible('#password-box')", 30))
+    run.c.sleep(700)  # the page settles; a shift after this is not hidden by the click
+    if full:
+        snap(run, "%d-1-password" % w)
+        run.c.call("Input.insertText", text=flow.WRONG)
+        click(run, "#unlock")
+        check(t + " Pick: a wrong password says so, inside the window", run.until("""(() => { const a = document.querySelector('main [role=alert]'); const r = a.getBoundingClientRect();
+          return !a.hidden && a.textContent.includes('Type it again') && r.top >= 0 && r.bottom <= innerHeight; })()""", 60))
+        run.c.sleep(300)
+        snap(run, "%d-2-wrong-password" % w)
+    run.c.call("Input.insertText", text=flow.PASSWORD)
+    click(run, "#unlock")
+    arrived(run, t + " Choose", "#/progress", "document.querySelector('#save')")
+    run.c.sleep(500)
+    bottom(run)
+    click(run, "#save")
+    arrived(run, t + " Saving", "#/progress", "document.querySelector('#cancel')")
+    if full:
+        snap(run, "%d-3-saving" % w)
+    arrived(run, t + " Done", "#/done")
+    run.c.sleep(700)
+    if full:
+        snap(run, "%d-4-done" % w)
+    bottom(run)
+    click(run, "main a[href='#/free-up']")
+    arrived(run, t + " Done to Free up", "#/free-up")
+    bottom(run)
+    back(run)
+    arrived(run, t + " Back from Free up to Done", "#/done")
+
+
+def shifts(run, w, n):
+    per = {}
+    for s in json.loads(run.c.value("JSON.stringify(window.__shift)")):
+        k = per.setdefault(s["at"], [0, 0, set()])
+        k[0] += 0 if s["recent"] else s["v"]
+        k[1] += s["v"]
+        k[2].add(s["who"])
+    worst = max([v[1] for v in per.values()] or [0])
+    print("       run %d, %d px, layout shift (standard, all): %s" % (n, w, {k: [round(v[0], 3), round(v[1], 3), sorted(v[2])] for k, v in per.items()} or "none"))
+    check("%d px run %d: layout shift at most %.1f on every screen (worst %.3f)" % (w, n, LIMIT, worst), worst <= LIMIT)
+
+
+def leaving(run, w):
+    t = "%d px leaving" % w
+    asks = "(document.getElementById('leave') || {}).open === true"
+    value = "document.querySelector('main progress').value"
+
+    def start(out, delay):
+        pick(run, "in-plain", out, delay)
+        flow.reach_progress(run)
+        flow.tick_all(run)
+        click(run, "#save")
+        run.until("document.getElementById('cancel') && %s >= 3" % value, 60)
+
+    start("out-leave-%d" % w, 60)
+    run.c.sleep(600)
+    back(run)
+    check(t + ": Back during a save asks first", run.until(asks, 5), run.hash())
+    check(t + ": the address is still the saving screen", run.hash() == "#/progress" and run.text("#leave h2") == "Stop saving?", run.hash())
+    check(t + ": the focus is on Keep saving", run.c.value("document.activeElement.id") == "leave-keep")
+    snap(run, "%d-5-leave" % w)
+    a = run.c.value(value)
+    run.c.sleep(1200)
+    b = run.c.value(value)
+    check(t + ": the save goes on while the question is open (%s to %s)" % (a, b), b > a)
+    back(run)
+    run.c.sleep(300)
+    check(t + ": Back again keeps the same question", run.c.value(asks) is True and run.hash() == "#/progress", run.hash())
+    click(run, "#leave-keep")
+    c = run.c.value(value)
+    run.c.sleep(1000)
+    check(t + ": Keep saving closes the question and the save goes on", run.c.value(asks) is False and run.c.value(value) > c and h1(run) == "Saving your files", h1(run))
+    click(run, ".brand")
+    check(t + ": a link to another screen asks too", run.until(asks, 5) and run.hash() == "#/progress", run.hash())
+    click(run, "#leave-stop")
+    check(t + ": Stop saving ends on the Stopped screen", run.until("location.hash === '#/done' && document.querySelector('main h1').textContent === 'Stopped'", 30), (run.hash(), h1(run)))
+    saved, left = flow.num(flow.stat(run, "n-saved")), flow.num(flow.stat(run, "n-left"))
+    tree = run.tree("out-leave-%d" % w)
+    check(t + ": it says how many were saved (%d) and left (%d), and the folder agrees" % (saved, left), saved > 0 and left > 0 and len(tree) == saved, len(tree))
+    click(run, "main a.btn[href='#/']")
+    arrived(run, t + ", then Home", "#/")
+    check(t + ": the question does not come back after the save has ended", run.c.value("document.getElementById('leave')") is None)
+
+    start("out-finish-%d" % w, 12)
+    back(run)
+    asked = run.until(asks, 5)
+    check(t + ": a save that ends while the question is open shows Finished", asked and run.until("location.hash === '#/done' && document.querySelector('main h1').textContent === 'Finished'", 120), (asked, run.hash(), h1(run)))
+
+
+def read_errors(run, w):
+    t = "%d px read error" % w
+    seen = {}
+    lost = "(() => { const g = FileSystemFileHandle.prototype.getFile; window.__getFile = g; FileSystemFileHandle.prototype.getFile = function () { return this.name === '%s' ? Promise.reject(new DOMException('planted', 'NotReadableError')) : g.call(this); }; })()" % file_path("ChatStorage.sqlite")[1]
+    for folder, title, words in (("in-nochat", "No chat media found", "holds no data from the chat app"), ("in-nofile", "This backup is not complete", "missing from the folder"),
+                                 ("in-baddb", "This backup could not be read", "damaged or unfinished"), ("in-plain", "This backup could not be read", "could no longer read the folder")):
+        if folder == "in-plain":
+            run.c.value(lost)
+        pick(run, folder, "out-unused")
+        run.until("location.hash === '#/progress' && document.querySelector('main [role=alert]')", 30)
+        text = run.text("main [role=alert]") or ""
+        seen[folder] = text
+        check("%s: %s says what went wrong" % (t, folder), h1(run) == title and words in text and "sqlite" not in text.lower() and "planted" not in text, (h1(run), text))
+        snap(run, "%d-6-%s" % (w, folder))
+    run.c.value("FileSystemFileHandle.prototype.getFile = window.__getFile")
+    check(t + ": the four messages differ", len(set(seen.values())) == 4)
+
+
+def titles(run, w):
+    got = [t for t in json.loads(run.c.value("JSON.stringify(window.__titles)"))]
+    want = ["Save the photos", "backup", "Choose your backup folder", "Looking for your media", "Choose what to save", "Saving your files", "Checking your copies", "Finished", "Stopped",
+            "This page does not exist", "No chat media found"]
+    missing = [x for x in want if not any(x in t for t in got)]
+    check("%d px: %d different titles, each with the name of the tool" % (w, len(got)), len(got) >= 11 and not missing and all(t.endswith(" - Zimsaved (test version)") for t in got), (missing, got))
+    if w == SIZES[0][0]:
+        print("       titles: " + "; ".join(got))
+
+
+def main():
+    if "--root" in sys.argv:
+        flow.ROOT = Path(sys.argv[sys.argv.index("--root") + 1]).resolve()
+    repeat = int(sys.argv[sys.argv.index("--repeat") + 1]) if "--repeat" in sys.argv else 1
+    for f in ("fixture-out/expected.json", "fixture-out-enc/expected.json"):
+        if not (flow.ROOT / f).exists():
+            print("missing " + f + ": build both fixtures first")
+            return 2
+    port = cdp.free_port()
+    server = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1"], cwd=str(flow.ROOT),
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    run = flow.Run(port)
+    try:
+        cdp.wait_http(run.base + "site/index.html")
+        run.start()
+        run.inject()
+        run.c.call("Page.addScriptToEvaluateOnNewDocument", source=WATCH)
+        run.load()
+        flow.seed(run)
+        plant(run)
+        for w, h in SIZES:
+            run.c.call("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=w < 600)
+            for n in range(1, repeat + 1):
+                run.load()
+                if n == 1:
+                    snap(run, "%d-0-home" % w)
+                walk(run, w)
+                main_path(run, w, "out-path-%d-%d" % (w, n), n == 1)
+                if n == 1:
+                    leaving(run, w)
+                    read_errors(run, w)
+                    titles(run, w)
+                shifts(run, w, n)
+            click(run, ".brand")
+            run.until("location.hash === '#/' && document.title.startsWith('Save the photos') && document.activeElement === document.querySelector('main h1')")
+            # the skip link moves the focus and stays on the screen
+            run.c.value("document.querySelector('.skip').click()")
+            run.c.sleep(200)
+            check("%d px: the skip link moves the focus and stays on the screen" % w, run.hash() == "#/" and run.c.value("document.activeElement.id") == "view", run.hash())
+        run.drain()
+        outside = [u for u in run.net if not u.startswith((run.base, "data:", "blob:"))]
+        check("network: %d requests, all to the same origin" % len(run.net), run.net and not outside, outside[:5])
+        errs = [c for c in run.cons if c.startswith("exception")]
+        check("console: no uncaught exception", not errs, errs[:3])
+    finally:
+        run.stop()
+        server.terminate()
+    print("%d of %d checks passed" % (flow.total - flow.failures, flow.total))
+    return 0 if flow.failures == 0 else 3
+
+
+if __name__ == "__main__":
+    sys.exit(main())
