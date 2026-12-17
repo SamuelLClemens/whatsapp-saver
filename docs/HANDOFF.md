@@ -15,6 +15,7 @@
 - C4, the words "never counted": check them when a host is chosen (ZS-DEPLOY).
 - After a stopped save the person must choose the backup again, and type its password if it has one. This is the price of closing the backup.
 - I29: the `parse` guard misses real syntax errors in a module (`node --check` on a `.js` file). Small, no owner needed.
+- I31: one layout shift of 0.267 on Choose at 375 px in 1 of 7 local runs under heavy load; 0 in the rerun. Watch only.
 - I30: `helper/save-media.sh` does not yet match the new safety words.
 - The footer starts below the first window on every screen; the folder screen has about one empty window above it.
 - The Saving screen shows two counters that can differ: ZS-DONE1.
