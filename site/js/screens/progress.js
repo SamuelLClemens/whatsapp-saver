@@ -151,6 +151,7 @@ function showChoice(root, listing) {
   } else {
     how.append(el('p', T.progress_your_browser_cannot_write + Math.round(ZIP_PART_BYTES / (1024 * 1024)) + T.progress_mb_each_one_after));
   }
+  how.append(el('p', T.dom_copies_no_password));
   root.append(how);
 
   const actions = el('div', null, 'actions');
@@ -231,6 +232,15 @@ function leaveQuestion(onStop) {
   return box;
 }
 
+/** Ends a stopped run. Files in a ZIP that was not finished are lost with it, so they do not count as saved. */
+function dropUnfinished(writer, result) {
+  const left = writer.abort();
+  if (!left) return; // a folder: every file that was saved is there
+  result.parts = left.parts;
+  result.saved -= left.files;
+  result.bytes -= left.bytes;
+}
+
 async function run(root, writer, sel, items, names) {
   root.replaceChildren();
   root.append(el('h1', T.progress_saving_your_files));
@@ -249,7 +259,7 @@ async function run(root, writer, sel, items, names) {
   arrive(root);
 
   const ctl = new AbortController();
-  const result = { saved: 0, skipped: 0, failed: 0, cancelled: false, total: sel.idx.length, bytes: 0, reasons: {}, kind: writer.kind, folderName: '', parts: 0, verify: null };
+  const result = { saved: 0, skipped: 0, failed: 0, cancelled: false, total: sel.idx.length, bytes: 0, reasons: {}, kind: writer.kind, encrypted: session.backup.encrypted, folderName: '', parts: 0, verify: null };
   const handled = []; // { path, backupPath } of every file now in the folder, for the check at the end
   const stop = () => ctl.abort();
   const stopNow = () => { cancel.disabled = true; live.textContent = T.progress_stopping; stop(); };
@@ -303,7 +313,7 @@ async function run(root, writer, sel, items, names) {
       if (n % 25 === 24) await new Promise((r) => setTimeout(r)); // let the page breathe
     }
     result.cancelled = ctl.signal.aborted;
-    if (result.cancelled) writer.abort();
+    if (result.cancelled) dropUnfinished(writer, result);
     else {
       live.textContent = T.progress_finishing;
       const f = await writer.finish();
@@ -332,13 +342,13 @@ async function run(root, writer, sel, items, names) {
     result.cancelled = true; // the writer itself failed: stop and report what was done
     const why = reasonOf(e);
     result.reasons[why] = (result.reasons[why] || 0) + 1;
-    try { writer.abort(); } catch (_) { /* nothing to drop */ }
+    dropUnfinished(writer, result);
   } finally {
     session.askLeave = null;
     window.removeEventListener('beforeunload', warn);
   }
+  clearBackup(); // finished or stopped: an unlocked backup never stays open
   if (document.getElementById('cancel') !== cancel) return; // another screen took over
   session.result = result;
-  if (!result.cancelled) clearBackup();
   location.hash = '#/done';
 }

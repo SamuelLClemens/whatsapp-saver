@@ -197,6 +197,11 @@ def save_and_wait(run, timeout=120):
     return run.until("location.hash === '#/done'", timeout)
 
 
+def closed(run):
+    """No open backup and no list is left in the page (an unlocked backup must not stay open after a stop)."""
+    return run.ev("const { session } = await import('./js/lib/session.js'); return session.backup === null && session.listing === null;") is True
+
+
 def stat(run, id_):
     # the route changes before the screen module has loaded and drawn: wait for the element (harness race, seen at load)
     run.until("!!document.getElementById(%s)" % json.dumps(id_), 15)
@@ -487,8 +492,8 @@ def main():
         check("cancel: some files saved, some left (%d saved, %d left)" % (saved1, left), 0 < saved1 < len(tree_plain) and left > 0 and saved1 + left == len(tree_plain), (saved1, left))
         part = run.tree("out-e")
         check("cancel: every saved file is whole and correct (no half files)", len(part) == saved1 and all(tree_plain.get(k) == v for k, v in part.items()), (len(part), saved1, [k for k, v in part.items() if tree_plain.get(k) != v][:3]))
-        run.set_up("in-plain", "out-e", 0)
-        run.click("a.btn[href='#/progress']")
+        check("cancel: the backup is closed", closed(run))
+        pick_plain_folder(run, "in-plain", "out-e")
         reach_progress(run)
         tick_all(run)
         save_and_wait(run)
@@ -524,6 +529,24 @@ def main():
             shutil.rmtree(run.downloads)
             run.downloads.mkdir()
             zips_before = 0
+
+        # 6b a ZIP run that is stopped before its first part is ready: nothing was saved, and the page says so
+        run.go("#/pick")
+        run.until("document.getElementById('folder-input')")
+        run.c.value("__t.useInput('in-plain')", wait=True)
+        reach_progress(run)
+        tick_all(run)
+        run.c.value("(() => { const b = Blob.prototype.arrayBuffer; window.__ab = b; Blob.prototype.arrayBuffer = async function () { await new Promise((r) => setTimeout(r, 60)); return b.call(this); }; })()")
+        run.click("#save")
+        run.until("document.querySelector('#cancel') && document.querySelector('progress') && document.querySelector('progress').value >= 3", 30)
+        run.click("#cancel")
+        check("zip stopped: the done screen says Stopped", run.until("location.hash === '#/done' && document.querySelector('h1').textContent === 'Stopped'", 30))
+        run.c.value("Blob.prototype.arrayBuffer = window.__ab")
+        words = run.c.value("document.querySelector('main').innerText") or ""
+        n, left = num(stat(run, "n-saved")), num(stat(run, "n-left"))
+        check("zip stopped: it counts no file as saved and says why (%d saved, %d left)" % (n, left), n == 0 and left == len(tree_plain) and "so nothing was saved" in words and "stays saved" not in words, words[:300])
+        check("zip stopped: no ZIP file was downloaded", not list(run.downloads.glob("*.zip")))
+        check("zip stopped: the backup is closed", closed(run))
 
         # 7 writer module: multi-part ZIP and a large encrypted file
         run.inject()
@@ -645,8 +668,9 @@ def shots(run):
         snap("8-saving")
         run.click("#cancel")
         run.until("location.hash === '#/done'", 30); snap("9-stopped")
-        run.set_up("in-enc", "out-s-" + tag, 0)
-        run.click("a.btn[href='#/progress']"); reach_progress(run); save_and_wait(run); snap("10-done")
+        pick_plain_folder(run, "in-enc", "out-s-" + tag)
+        run.until("__t.visible('#password-box')", 15); submit_password(run, "width " + tag + " again", PASSWORD)
+        reach_progress(run); save_and_wait(run); snap("10-done")
     bad = [r for r in rows if r[2] is not False or r[3] != 0]
     check("screens: %d screenshots (10 screens x 5 variants) in %s" % (len(rows), SHOTS), len(rows) == 50, len(rows))
     check("screens: document.hidden is false and no box leaves the window sideways in any of them", not bad, bad[:6])

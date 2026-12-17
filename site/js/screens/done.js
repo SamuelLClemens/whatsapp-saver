@@ -22,9 +22,16 @@ export function render(root) {
   }
   const stopped = r.cancelled;
   root.append(el('h1', stopped ? T.done_stopped : (r.failed && r.saved + r.skipped === 0 ? T.done_nothing_could_be_saved : T.done_finished)));
-  root.append(el('p', stopped
-    ? T.done_the_run_was_stopped
-    : T.done_your_chat_media_is));
+  if (stopped) {
+    const zip = r.kind === 'zip';
+    root.append(
+      el('p', !zip ? T.done_the_run_was_stopped : (r.parts ? T.done_stopped_some_zips : T.done_stopped_no_zip)),
+      el('p', zip ? T.done_save_rest_zip : T.done_save_rest_folder),
+      el('p', r.encrypted ? T.done_backup_closed_password : T.done_backup_closed),
+    );
+  } else {
+    root.append(el('p', T.done_your_chat_media_is));
+  }
 
   const card = el('section', null, 'card');
   card.append(headingWithIcon('h2', T.done_the_numbers, 'check'));
@@ -82,6 +89,7 @@ export function render(root) {
       ? T.done_your_browser_saved + plural(r.parts, T.done_zip_file, T.done_zip_files) + T.done_named_zimsaved_media_part
       : T.done_no_zip_file_was));
   }
+  if (r.saved + r.skipped > 0) where.append(el('p', T.dom_copies_no_password));
   root.append(where);
 
   // ZS-UX2: three next steps. "Free up the phone" is offered only after every copy was read back and matched.
@@ -140,8 +148,7 @@ export function render(root) {
   root.append(know);
 
   const actions = el('div', null, 'actions');
-  if (stopped && session.backup) actions.append(linkButton(T.done_go_back_and_save, '#/progress'));
-  const again = linkButton(T.done_choose_another_backup, '#/pick', stopped ? 'secondary' : '');
+  const again = linkButton(stopped ? T.done_choose_backup_again : T.done_choose_another_backup, '#/pick');
   const home = linkButton(T.done_back_to_the_start, '#/', 'secondary');
   for (const a of [again, home]) a.addEventListener('click', clearBackup);
   actions.append(again, home);
