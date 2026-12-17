@@ -67,10 +67,10 @@ Media comes first. Chat text is a later, smaller goal. iPhone first; Android and
 
 ## Verify (proof, not claims)
 - Guards: `python3 scripts/check.py` (parse, size, bytes, manifest, network, dashes, vendor, shell,
-  helper, data, note, secrets, parse-extra, lint, claims: 15 guards). `python3 scripts/lint.py` prints the lint findings (count must be 0). The secrets guard reads the tree and the whole git history and prints the
+  helper, data, note, secrets, parse-extra, lint, claims, strings: 16 guards). `python3 scripts/lint.py` prints the lint findings (count must be 0). The secrets guard reads the tree and the whole git history and prints the
   file or commit and the pattern name, never the value.
   Must pass before a PR.
-- Parse-check edited JS: `jsc -m FILE` (no Node on this machine; `jsc` lives at
+- Parse-check edited JS: `jsc -m FILE` (Node is at `~/.local/bin/node`, not on the PATH; `jsc` lives at
   `/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc`). Node runs in CI.
 - Serve: the `.claude/launch.json` entry `whatsapp-saver` (port 8766).
 - Screens: headless Chrome over CDP at 1440 and 375 px, light and dark. The browser pane is
