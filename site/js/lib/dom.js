@@ -20,6 +20,16 @@ export function list(tag, items) {
   return l;
 }
 
+/** A new screen is shown: start at the top, with the focus on its heading. */
+export function arrive(root) {
+  const h1 = root.querySelector('h1');
+  if (h1) {
+    h1.tabIndex = -1;
+    h1.focus({ preventScroll: true });
+  }
+  window.scrollTo(0, 0);
+}
+
 /** A link that looks like a button. */
 export function linkButton(text, href, cls) {
   const a = el('a', text, 'btn' + (cls ? ' ' + cls : ''));

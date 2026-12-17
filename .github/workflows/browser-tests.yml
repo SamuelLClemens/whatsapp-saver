@@ -50,6 +50,9 @@ jobs:
       - name: Write-ahead log warnings on the list screen (headless Chrome)
         if: ${{ always() }}
         run: python3 tools/flow-test/run-wal.py
+      - name: Main path test (opening position, page jumps, leaving a save, read errors, titles)
+        if: ${{ always() }}
+        run: python3 tools/flow-test/run-flow1.py
       - name: Memory test on a large synthetic file (headless Chrome)
         if: ${{ always() }}
         run: python3 tools/memory-test/run-chrome.py --mib 512 --limit-mib 150

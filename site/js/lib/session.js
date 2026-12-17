@@ -5,6 +5,7 @@ export const session = {
   folderName: '',    // name of the folder the person chose
   listing: null,     // result of listChatMedia
   result: null,      // numbers from the last save run
+  askLeave: null,    // set while a save runs: asks the person before the router leaves the screen
 };
 
 export function clearBackup() {

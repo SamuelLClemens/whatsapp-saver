@@ -72,6 +72,7 @@ Media comes first. Chat text is a later, smaller goal. iPhone first; Android and
   Must pass before a PR.
 - Parse-check edited JS: `jsc -m FILE` (Node is at `~/.local/bin/node`, not on the PATH; `jsc` lives at
   `/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc`). Node runs in CI.
+  `node --check` passes a broken module when the file ends in `.js` (I29): check a copy named `.mjs`.
 - Serve: the `.claude/launch.json` entry `whatsapp-saver` (port 8766).
 - Screens: headless Chrome over CDP at 1440 and 375 px, light and dark. The browser pane is
   always hidden and cannot measure layout. Headless Chrome here needs `--no-sandbox` and a

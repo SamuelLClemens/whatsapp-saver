@@ -1,6 +1,6 @@
 // Progress screen: list the media, let the person tick the kinds, then save with a cancel button.
 // Names and content are only passed on to the writer in lib/save.js. Counts are the only thing kept.
-import { el, button, linkButton, setMessage, makeThrottle, fmtBytes, fmtCount, plural } from '../lib/dom.js';
+import { el, arrive, button, linkButton, setMessage, makeThrottle, fmtBytes, fmtCount, plural } from '../lib/dom.js';
 import { session, clearBackup } from '../lib/session.js';
 import { headingWithIcon } from '../lib/icons.js';
 import { listChatMedia, proposeOutputNames } from '../backup/chat-media.js';
@@ -24,6 +24,23 @@ function reasonOf(e) {
   if (n === 'QuotaExceededError') return 'no room';
   if (n === 'NotAllowedError' || n === 'SecurityError') return 'blocked';
   return 'other';
+}
+
+/** Why the list could not be read: the heading and the text to show. The technical message is never shown. */
+function readProblem(e) {
+  const n = e && e.name;
+  if (n === 'ChatDataError') {
+    return e.code === 'absent'
+      ? [T.progress_no_chat_media_found, T.progress_this_backup_does_not]
+      : [T.progress_this_backup_is_not, T.progress_a_file_that_the];
+  }
+  if (['SqliteError', 'WalError', 'DecryptError', 'BackupFormatError', 'PlistError'].includes(n)) {
+    return [T.progress_this_backup_could_not, T.progress_the_list_of_chats];
+  }
+  if (['NotAllowedError', 'SecurityError', 'NotReadableError', 'NotFoundError', 'ManifestError'].includes(n)) {
+    return [T.progress_this_backup_could_not, T.progress_your_browser_lost_the];
+  }
+  return [T.progress_this_backup_could_not, T.progress_something_went_wrong_while];
 }
 
 export function render(root) {
@@ -50,12 +67,13 @@ export function render(root) {
       root.querySelector('h1').textContent = T.progress_choose_what_to_save;
       showChoice(root, listing);
     },
-    () => {
+    (e) => {
       if (render.current !== token) return;
       wait.remove();
-      root.querySelector('h1').textContent = T.progress_no_chat_media_found;
+      const [title, text] = readProblem(e);
+      root.querySelector('h1').textContent = title;
       const m = el('p');
-      setMessage(m, T.progress_this_backup_does_not, 'error');
+      setMessage(m, text, 'error');
       m.setAttribute('role', 'alert');
       const a = el('div', null, 'actions');
       a.append(linkButton(T.progress_choose_another_folder, '#/pick'));
@@ -188,8 +206,29 @@ function showChoice(root, listing) {
         return;
       }
     }
+    if (!save.isConnected) return; // the person left while the folder was being chosen
     run(root, writer, sel, items, names);
   });
+}
+
+/** The question shown when the person leaves while a save runs. The save goes on until they choose to stop. */
+function leaveQuestion(onStop) {
+  const box = document.createElement('dialog');
+  box.id = 'leave';
+  box.className = 'ask';
+  const title = el('h2', T.progress_stop_saving_question);
+  title.id = 'leave-title';
+  box.setAttribute('aria-labelledby', title.id);
+  const keep = button(T.progress_keep_saving);
+  keep.id = 'leave-keep';
+  const stop = button(T.progress_stop_saving, 'secondary');
+  stop.id = 'leave-stop';
+  keep.addEventListener('click', () => box.close());
+  stop.addEventListener('click', () => { box.close(); onStop(); });
+  const actions = el('div', null, 'actions');
+  actions.append(keep, stop);
+  box.append(title, el('p', T.progress_the_saving_is_not), actions);
+  return box;
 }
 
 async function run(root, writer, sel, items, names) {
@@ -199,7 +238,7 @@ async function run(root, writer, sel, items, names) {
   bar.setAttribute('aria-label', T.progress_files_saved);
   bar.max = sel.idx.length;
   bar.value = 0;
-  const live = el('p');
+  const live = el('p', null, 'live');
   live.setAttribute('role', 'status');
   live.setAttribute('aria-live', 'polite');
   const detail = el('p', null, 'hint');
@@ -207,15 +246,18 @@ async function run(root, writer, sel, items, names) {
   const cancel = button(T.progress_cancel, 'secondary');
   cancel.id = 'cancel';
   root.append(bar, live, detail, el('p', T.progress_keep_this_page_open), cancel);
+  arrive(root);
 
   const ctl = new AbortController();
   const result = { saved: 0, skipped: 0, failed: 0, cancelled: false, total: sel.idx.length, bytes: 0, reasons: {}, kind: writer.kind, folderName: '', parts: 0, verify: null };
   const handled = []; // { path, backupPath } of every file now in the folder, for the check at the end
   const stop = () => ctl.abort();
-  cancel.addEventListener('click', () => { cancel.disabled = true; live.textContent = T.progress_stopping; stop(); });
-  const leave = () => ctl.abort(); // leaving this page ends the run
+  const stopNow = () => { cancel.disabled = true; live.textContent = T.progress_stopping; stop(); };
+  cancel.addEventListener('click', stopNow);
+  const ask = leaveQuestion(stopNow);
+  root.append(ask);
+  session.askLeave = () => { if (!ask.open && !ctl.signal.aborted) ask.showModal(); };
   const warn = (ev) => { ev.preventDefault(); ev.returnValue = ''; };
-  window.addEventListener('hashchange', leave, { once: true });
   window.addEventListener('beforeunload', warn);
 
   const barGate = makeThrottle(BAR_MS);
@@ -292,10 +334,10 @@ async function run(root, writer, sel, items, names) {
     result.reasons[why] = (result.reasons[why] || 0) + 1;
     try { writer.abort(); } catch (_) { /* nothing to drop */ }
   } finally {
-    window.removeEventListener('hashchange', leave);
+    session.askLeave = null;
     window.removeEventListener('beforeunload', warn);
   }
-  if (document.getElementById('cancel') !== cancel) return; // the person left this page
+  if (document.getElementById('cancel') !== cancel) return; // another screen took over
   session.result = result;
   if (!result.cancelled) clearBackup();
   location.hash = '#/done';

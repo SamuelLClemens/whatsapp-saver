@@ -49,6 +49,15 @@ function compareItems(a, b) {
   return a.relativePath < b.relativePath ? -1 : a.relativePath > b.relativePath ? 1 : 0;
 }
 
+/** The chat database cannot be opened. code: 'absent' (the backup has none) or 'incomplete' (listed, but its file is missing). */
+class ChatDataError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'ChatDataError';
+    this.code = code;
+  }
+}
+
 /**
  * Find every chat-app media file in the backup.
  * Returns { items, missing, warnings, stats }.
@@ -68,9 +77,9 @@ export async function listChatMedia(getSource) {
   for (const e of manifest.entries) if (e.flags === 1) byPath.set(e.relativePath, e);
 
   const chatEntry = byPath.get('ChatStorage.sqlite');
-  if (!chatEntry) throw new Error('ChatStorage.sqlite is not in the chat-app part of this backup');
+  if (!chatEntry) throw new ChatDataError('absent', 'ChatStorage.sqlite is not in the chat-app part of this backup');
   const chatSource = await getSource(chatEntry.backupPath);
-  if (!chatSource) throw new Error('ChatStorage.sqlite is listed in the backup but its file is missing');
+  if (!chatSource) throw new ChatDataError('incomplete', 'ChatStorage.sqlite is listed in the backup but its file is missing');
 
   // The newest messages may live only in the write-ahead log. Replay it; if it is listed but cannot
   // be read, open the database alone and say so (never a silent short list).
