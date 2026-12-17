@@ -1,15 +1,21 @@
 # Handoff: 2026-12-17
 
 ## Shipped
-- ZS-AUDIT-1217 (docs only) | `feat/zs-audit-1217` | PR number in the merge commit. Report `docs/AUDIT-2026-12-17.md`: 16 of 16 criteria, overall 5.9 (Design 6.0, UX 4.8, Code 7.0). It replaces `docs/SCORE-2026-12-14.md`, which was too generous.
+- ZS-FLOW1 | `feat/zs-flow1` | PR number in the merge commit. Screens open at the top, each has its own title, leaving a save asks first, read errors say what went wrong, pages do not jump, Home says a Mac is needed, the selector is out of `strings.js`.
+- Before it: ZS-AUDIT-1217 (PR 49), report `docs/AUDIT-2026-12-17.md`, overall 5.9.
 
 ## Verified
-- Audited `main` at d94907b (PR 48). 16 of 16 guards; 17 of 17 local test runs (flow 124, a11y 228, update 95, decrypt 167). The 512 MiB memory test runs in CI only.
-- Headless Chrome at 375 and 1440 px, screenshots in `docs/audit-shots/2026-12-17/`. C1 to C3 are measured on this computer only, not on a live address.
+- New test `tools/flow-test/run-flow1.py` (headless Chrome, real clicks, 375 and 1440 px): 202 of 202 in 5 runs, largest layout shift 0.021 (limit 0.1). The old version passes 23 of 62, so the test sees the faults.
+- 16 of 16 guards. Flow 124, helper 24, password 12, write-ahead log 26, accessibility 228, update 95, decrypt 167: all pass. The 512 MiB memory test runs in CI only.
 
 ## Not done / known issues
 - Not deployed, and never run on a real backup. Walkthrough ready: `docs/WALKTHROUGH-DEPLOY.md`.
-- Next slices, no owner needed: ZS-FLOW1, ZS-SAFE1, ZS-DONE1 (`docs/PLAN.md`, "Next slices from the audit of 2026-12-17"). Older: ZS-NAMES scheme 2 (`docs/names.md`), I24 (Ubuntu skips), I25 (cancel check flake, unproven).
+- The audit scores are not measured again after ZS-FLOW1.
+- I29: the `parse` guard misses real syntax errors in a module (`node --check` on a `.js` file). Small, no owner needed.
+- The footer (version line, "nothing leaves this device", "not affiliated" notice) now starts below the first window on every screen, so short screens need a scroll to see it. The update bar is at the top and is not affected.
+- The folder screen has about one empty window above its footer; the space keeps the page still when the password box opens.
+- The Saving screen shows two counters that can differ: ZS-DONE1.
+- Older: ZS-NAMES scheme 2 (`docs/names.md`), I24 (Ubuntu skips), I25 (cancel check flake, unproven).
 
 ## Open decisions (need the owner, in the owner desk file)
 1. First run on the owner's own backup (U1 to U6, U8) | recommended: first of all.
@@ -21,5 +27,5 @@
 ## Next session prompt
 > Model: Sonnet. Effort: medium.
 > Open in: /Users/zim/Claude Code/Whatsapp-saver.
-> Read CLAUDE.md and docs/HANDOFF.md. Run /slice for slice ZS-FLOW1: the main path holds together.
-> Done when: every line of its "Done when" in docs/PLAN.md is measured at 375 and 1440 px, `check.py` is all ok and the PR is merged. Out of scope: ZS-SAFE1, ZS-DONE1, new languages.
+> Read CLAUDE.md and docs/HANDOFF.md. Run /slice for slice ZS-SAFE1: honest safety words.
+> Done when: every line of its "Done when" in docs/PLAN.md is measured at 375 px, `check.py` is all ok and the PR is merged. Out of scope: ZS-DONE1, new languages.

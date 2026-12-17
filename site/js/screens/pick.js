@@ -163,7 +163,10 @@ export function render(root) {
   if (typeof window.showDirectoryPicker !== 'function') {
     choose.append(el('p', T.pick_your_browser_will_ask, 'hint'));
   }
-  root.append(choose, status, alert);
+  // Nothing stands below the messages and the password box, so nothing is pushed down when they appear.
+  const back = el('div', null, 'actions');
+  back.append(linkButton(T.pick_back_to_the_guide, '#/guide', 'secondary'));
+  root.append(choose, back, status);
 
   // password
   const pwBox = el('section', null, 'card');
@@ -197,7 +200,9 @@ export function render(root) {
   ticker.setAttribute('aria-hidden', 'true');
   wait.append(bar, waitText, ticker);
   pwBox.append(wait);
-  root.append(pwBox);
+  const room = el('div', null, 'unlock'); // keeps room for the box and the message, so the footer stays in place
+  room.append(pwBox, alert);
+  root.append(room);
 
   let rawSource = null;
   let folderName = '';
@@ -207,6 +212,7 @@ export function render(root) {
     setMessage(status, '');
     setMessage(alert, explain(e), 'error');
     pwBox.hidden = true;
+    alert.scrollIntoView({ block: 'nearest' });
   }
 
   async function open(getRaw, name) {
@@ -266,6 +272,7 @@ export function render(root) {
         pw.disabled = false;
         go.disabled = false;
         pw.focus();
+        alert.scrollIntoView({ block: 'nearest' });
       } else failure(e);
     } finally {
       clearInterval(timer);
@@ -315,8 +322,4 @@ export function render(root) {
     }
     input.value = '';
   });
-
-  const back = el('div', null, 'actions');
-  back.append(linkButton(T.pick_back_to_the_guide, '#/guide', 'secondary'));
-  root.append(back);
 }
