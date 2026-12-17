@@ -1,16 +1,25 @@
-# Handoff: 2026-12-16 (week of 2026-12-14, all buildable slices shipped; ZS-NAMES-D added)
+# Handoff: 2026-12-17
 
-## Where things stand
-- Score: `docs/SCORE-2026-12-14.md`: 13 of 16 scored, average 7.15 (C1, C2 UNKNOWN, C8 N/A). Measurements: `docs/MEASURE-2026-12-14.md`. Plan: bottom of `docs/PLAN.md`.
-- Merged this week: PRs 33 to 43 (score and plan; ZS-FIX1; ZS-MEASURE and ZS-UX1; ZS-DOCS; ZS-HDR and ZS-M2; ZS-UX2; ZS-SYN; ZS-GUARDS and ZS-LINT; ZS-WALK; ZS-PWD and ZS-B7; ZS-UPDATE and ZS-T16). Main held 893db1c when written.
-- Guards: `python3 scripts/check.py` 15 of 15. Browser tests (local and CI): flow 122, a11y 228, helper page 24, update 95, password and WAL tests. Headers: 8 of 8 served by a local server.
-- NOT DEPLOYED: no host exists, so live headers, Lighthouse and phone proof are UNKNOWN. Walkthrough ready: `docs/WALKTHROUGH-DEPLOY.md`.
+## Shipped
+- ZS-AUDIT-1217 (docs only) | `feat/zs-audit-1217` | PR number in the merge commit. Report `docs/AUDIT-2026-12-17.md`: 16 of 16 criteria, overall 5.9 (Design 6.0, UX 4.8, Code 7.0). It replaces `docs/SCORE-2026-12-14.md`, which was too generous.
 
-## Open, needs the owner (owner desk file, sections "Zimsaved")
-First real-backup run (U1 to U6, U8); Cloudflare Pages connection and subdomain (G3); notice texts and counsel wording (D21, ZT-1 to ZT-4); CI-only test tool (ZS-XBROWSER); languages; deleting old worktrees and merged branches.
+## Verified
+- Audited `main` at d94907b (PR 48). 16 of 16 guards; 17 of 17 local test runs (flow 124, a11y 228, update 95, decrypt 167). The 512 MiB memory test runs in CI only.
+- Headless Chrome at 375 and 1440 px, screenshots in `docs/audit-shots/2026-12-17/`. C1 to C3 are measured on this computer only, not on a live address.
 
-## Not done, no owner step
-ZS-I18N-A shipped (strings in `site/js/strings.js`, guard `strings`, 16 guards; flow 124, a11y 228; cancel runs 40 of 40). ZS-NAMES-D shipped (PR 47): names marker `.zimsaved-names` (`scheme=1`) in both routes, design and the helper/web difference table in `docs/names.md`, no name changed. ZS-NAMES (scheme 2: align the table rows, new empty folders get scheme 2) is now buildable. Proof: helper test 84, test_save.js 41, flow 124 (375 and 1440 px, no visible change), Photos 50. ZS-I18N-A lifts no score while C8 is open. 4 Ubuntu helper-test skips remain (I24). Flake fix unproven over many runs (I25).
+## Not done / known issues
+- Not deployed, and never run on a real backup. Walkthrough ready: `docs/WALKTHROUGH-DEPLOY.md`.
+- Next slices, no owner needed: ZS-FLOW1, ZS-SAFE1, ZS-DONE1 (`docs/PLAN.md`, "Next slices from the audit of 2026-12-17"). Older: ZS-NAMES scheme 2 (`docs/names.md`), I24 (Ubuntu skips), I25 (cancel check flake, unproven).
+
+## Open decisions (need the owner, in the owner desk file)
+1. First run on the owner's own backup (U1 to U6, U8) | recommended: first of all.
+2. Cloudflare Pages connection and subdomain (G3) | recommended: `zimsaved.zimpost.com`.
+3. Notice texts and counsel wording (D21, ZT-1 to ZT-4, ZS-O-WORDS) | questions only.
+4. Maker name and contact on the site (ZS-O-WHO) | recommended: "A ZimPost tool".
+5. CI-only test tool (ZS-XBROWSER); deleting old worktrees and merged branches.
 
 ## Next session prompt
-> Model: Sonnet. Effort: medium. Open in: Whatsapp-saver. Read CLAUDE.md and docs/HANDOFF.md. Check the owner desk file for answers, then build the slice they unlock (ZS-DEPLOY, ZS-REAL, ZS-NOTICES, ZS-XBROWSER, ZS-I18N), or ZS-NAMES (scheme 2, `docs/names.md`). Done when `check.py` is all ok and the PR is merged.
+> Model: Sonnet. Effort: medium.
+> Open in: /Users/zim/Claude Code/Whatsapp-saver.
+> Read CLAUDE.md and docs/HANDOFF.md. Run /slice for slice ZS-FLOW1: the main path holds together.
+> Done when: every line of its "Done when" in docs/PLAN.md is measured at 375 and 1440 px, `check.py` is all ok and the PR is merged. Out of scope: ZS-SAFE1, ZS-DONE1, new languages.

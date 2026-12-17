@@ -394,10 +394,22 @@ slice: local guards, one push, PR, merge on green, then re-score the criterion t
 
 - ZS-WALK shipped (2026-12-16, PR number in the merge commit): `docs/WALKTHROUGH-DEPLOY.md`, the owner walkthrough for Cloudflare Pages (sign in, connect the repository, build settings, subdomain, custom domain, HTTPS, header check, rollback, cost stop rule). It prepares these owner steps for ZS-DEPLOY (G3): sign in to Cloudflare, install the Cloudflare app on the repository only, choose the subdomain name (open, recommended `zimsaved.zimpost.com`), say where the zimpost.com DNS lives, yes to the DNS change, yes to the live header check. Nothing was deployed or changed at Cloudflare.
 
+### Next slices from the audit of 2026-12-17 (`docs/AUDIT-2026-12-17.md`, overall 5.9)
+Not started. One at a time, in this order. None needs the owner.
+
+| Order | Slice | Goal | Done when (measured) | Lifts |
+|---|---|---|---|---|
+| 1 | ZS-FLOW1 | The main path holds together: every new screen opens at the top; leaving during a save asks first and says what happened; space is kept so pages do not jump (Saving, Done, password box); each screen has its own title; a read error says what went wrong instead of "No chat media found"; Home says a Mac is needed; move the selector `app_input_textarea` out of `site/js/strings.js` | At 375 and 1440 px, real clicks: scroll is 0 on arrival on every screen; layout shift 0.1 or less on every screen in 5 of 5 runs, with a limit in the browser test; a test for Back during a save; a planted read error shows its own message; 11 titles differ | C2, C6, C9, C11, C13 |
+| 2 | ZS-SAFE1 | Honest safety words: the saved copies have no password (Choose and Done); the helper page leads people with a password to the browser tool first, and says to turn "Encrypt local backup" and Full Disk Access back afterwards; the six `gap` claims get a hedge or sources | `docs/CLAIMS.md` holds 0 `gap` rows; the three sentences are on screen at 375 px; the unlocked backup is dropped when a save is cancelled | C4, C14, C16 |
+| 3 | ZS-DONE1 | A real finish: one clear success moment with one main action, the Terminal paragraph and "Check your copy" told once, one counter while saving, no field-like frame on headings, guide numbers clear of the text, a wider desktop layout | Done at 375 px under 2,000 px tall (3,334 now) with one filled button; one counter on Saving; C12 at 8 or more by the ten points | C6, C12, C15 |
+
+Later, also from the audit: ZS-I18N-B (whole sentences instead of about 38 pieces, right-to-left layout, then the 6 further languages of the owner decision of
+2026-12-17); choose by chat and by date with small previews; the helper page cut to one route; real Finder pictures in the guide; a "show password" control; a page description.
+
 Behind the owner (code cannot lift these; the ceilings below hold until the owner acts):
 - ZS-REAL, the first run on the owner's own backup: C7 5 to 8, C14 6 to 8, C16 7 to 9.
 - ZS-DEPLOY, the Cloudflare Pages walkthrough: makes C1, C2, C3 measurable; C5 7 to 9 with a phone proof on the live host; HSTS, X-Frame-Options, COOP and CORP were added to `_headers` early (ZS-HDR, 2026-12-16, 8 of 8 locally); HSTS max-age 31536000 without includeSubDomains or preload, so it commits only the one host.
 - ZS-NOTICES, the owner's OK on the texts and counsel on wording (questions only, Omer Hanegbi or Omri Siri): C10, C4, C7.
-- Language decision (C8 is N/A until then).
+- Languages: decided 2026-12-17, 7 languages on every site, so C8 is scored again (2). Native readers come later.
 Ceiling without any owner step: about 7 on C4, C6, C7, C9, C14 and C16; 9 on C13. A 9 on every criterion is not reachable
 without the owner steps above. Honest estimate, not a measurement.
