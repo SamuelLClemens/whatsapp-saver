@@ -134,6 +134,15 @@ def done1(run, t, w):
     check(t + ": one filled button (%s)" % n, n == 1, n)
     frame = run.c.value("(() => { const h = document.querySelector('main h1'); return document.activeElement === h ? getComputedStyle(h).outlineStyle : 'not focused'; })()")
     check(t + ": the heading has the focus and no frame (%s)" % frame, frame == "none", frame)
+    if w >= 1000:
+        lines = run.c.value("""(() => { const b = document.querySelector('#remind'); if (!b) return -1;
+          const cs = getComputedStyle(b); const text = b.getBoundingClientRect().height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+          return Math.max(1, Math.round(text / parseFloat(cs.lineHeight) - 0.4)); })()""")
+        why = run.c.value("""(() => { const b = document.querySelector('#remind'); if (!b) return 'none'; const cs = getComputedStyle(b);
+          return [Math.round(b.getBoundingClientRect().width), Math.round(b.parentElement.getBoundingClientRect().width), cs.flex, cs.maxWidth, cs.lineHeight, Math.round(b.getBoundingClientRect().height)].join(' '); })()""")
+        check(t + ": the main button holds its words on one line (%s)" % lines, lines == 1, why)
+        hs = run.c.value("[...document.querySelectorAll('.done-grid > .card')].map((e) => Math.round(e.getBoundingClientRect().height))")
+        check(t + ": the two cards side by side are the same height (%s)" % hs, len(hs) == 2 and hs[0] == hs[1], hs)
     if w < 600:
         tall = run.c.value("document.documentElement.scrollHeight")
         parts = run.c.value("""[...document.querySelectorAll('body > *, main > *, main > * > *, .done-grid > * > *')].map((e) => (e.id || e.className || e.tagName) + ' ' + Math.round(e.getBoundingClientRect().height)).join(', ')""")

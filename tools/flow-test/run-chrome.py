@@ -194,7 +194,8 @@ def tick_all(run):
 
 def save_and_wait(run, timeout=120):
     run.click("#save")
-    return run.until("location.hash === '#/done'", timeout)
+    # the route changes before the Done module has loaded and drawn (see stat below): wait for the result card too
+    return run.until("location.hash === '#/done'", timeout) and run.until("!!document.getElementById('result')", 15)
 
 
 def closed(run):
