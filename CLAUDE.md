@@ -59,8 +59,8 @@ Media comes first. Chat text is a later, smaller goal. iPhone first; Android and
   copy: no automatic reload while a copy is in progress.
 - No source file over 1,500 lines or 100 KB. One module per screen.
 - No em dashes anywhere (use a comma, colon, period or " - ").
-- Legal, trademark, terms-of-service, disclaimer and liability questions go to Omer Hanegbi or
-  Omri Siri, never answered here. Options are presented neutrally and the owner decides.
+- Legal, trademark, terms-of-service, disclaimer and liability questions: the owner decides; Claude gives
+  no legal advice and presents the options neutrally.
 - Owner steps (GitHub, Cloudflare, domain, Apple) are done by the owner, one tiny step per
   message with the exact link and a table of field and value. Claude never types or sees
   passwords or keys.
