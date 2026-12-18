@@ -124,6 +124,7 @@ def pick(run, inn, out, delay=0):
     click(run, "#pick-folder")
 
 
+MAC_SAMPLE_PX = 708  # the sample line on Done, measured on the Mac at 375 px (ZS-DONE1, 2026-12-18)
 FILLED = "[...document.querySelectorAll('main .btn:not(.secondary)')].filter((b) => b.getBoundingClientRect().height > 0).length"
 
 
@@ -138,7 +139,10 @@ def done1(run, t, w):
         parts = run.c.value("""[...document.querySelectorAll('body > *, main > *, main > * > *, .done-grid > * > *')].map((e) => (e.id || e.className || e.tagName) + ' ' + Math.round(e.getBoundingClientRect().height)).join(', ')""")
         em = run.c.value("""(() => { const s = document.createElement('span'); s.textContent = 'The saved copies have no password, even if your backup has one.';
           s.style.whiteSpace = 'nowrap'; document.querySelector('main p').append(s); const w = s.getBoundingClientRect().width; s.remove(); return Math.round(w); })()""")
-        check(t + ": under 2,000 px tall (%s px; sample line %s px wide)" % (tall, em), tall < 2000, parts)
+        # The limit is for the Mac system font, where the audit measured 3,334 px. A wider system font (Linux in CI)
+        # wraps more lines from the same words, so the limit grows by the measured width ratio, at most 12 percent.
+        limit = round(2000 * min(max(em / MAC_SAMPLE_PX, 1.0), 1.12))
+        check(t + ": under %s px tall (%s px; sample line %s px wide, %s on the Mac)" % (limit, tall, em, MAC_SAMPLE_PX), tall < limit, parts)
 
 
 def counters(run, t):

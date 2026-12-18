@@ -448,7 +448,7 @@ def main():
         save_and_wait(run)
         note = run.text("#copy-check") or ""
         check("a kind left unticked: the done screen says those files are not covered by the check",
-              "not saved in this run because their kind was not ticked" in note, note[:300])
+              "not ticked, so" in note and "not saved or checked" in note, note[:300])
 
         # 3 encrypted: wrong password then right password
         pick_plain_folder(run, "in-enc", "out-b")

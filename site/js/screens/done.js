@@ -112,15 +112,11 @@ export function render(root) {
     if (v && v.notIncluded > 0) chk.append(el('p', plural(v.notIncluded, T.done_file_in_backup_was, T.done_files_in_backup_were) + T.done_not_saved_in_this + (v.notIncluded === 1 ? T.done_it_is : T.done_they_are) + T.done_not_covered));
     if (v && v.reportWritten) chk.append(el('p', T.done_the_list_of_checked + REPORT_NAME + '".', 'hint'));
     if (any && !proven) chk.append(el('p', T.done_open_the_folder_and));
-    const free = el('div', null, 'free');
+    // When proven, the button names the step and the guide says the rest; otherwise the step is held back, with the reason
+    const free = el('div', null, proven ? 'free-go' : 'free');
     free.id = 'step-free';
-    // When proven, the button names the step, so it needs no heading of its own
-    if (proven) {
-      free.append(el('p', T.done_once_you_are_sure));
-      free.append(linkButton(T.done_read_the_guide_free, '#/free-up', 'secondary'));
-    } else {
-      free.append(el('h3', T.done_free_up_heading), el('p', T.done_not_yet_free_up));
-    }
+    if (proven) free.append(linkButton(T.done_read_the_guide_free, '#/free-up', 'secondary'));
+    else free.append(el('h3', T.done_free_up_heading), el('p', T.done_not_yet_free_up));
     chk.append(free);
     cards.append(chk);
   }
@@ -131,7 +127,7 @@ export function render(root) {
   // ZS-DONE1: who can see the copies, said once (the sentence starts with dom_copies_no_password, which tests look for)
   if (any) notes.push(T.dom_copies_no_password + ' ' + T.done_privacy_more);
   notes.push(T.done_if_you_made_a);
-  if (!proven) notes.push(T.done_your_iphone_and_your);
+  notes.push(T.done_your_iphone_and_your);
   know.append(list('ul', notes));
   cards.append(know);
   root.append(cards);

@@ -140,3 +140,4 @@ h1[tabindex="-1"]:focus { outline: none; }
   .card ul { padding-left: var(--sp-4); }
 }
 .free p { margin: var(--sp-3) 0; }
+.free-go .btn { margin-top: var(--sp-2); }
