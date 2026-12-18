@@ -177,6 +177,11 @@ check('CRC-32 of nothing is 0', crc32(new Uint8Array(0)) === 0);
   check('zip: a cancelled add throws SaveAborted', err instanceof SaveAborted);
   const fin = await w.finish();
   check('zip: finish reports the number of parts (' + fin.parts + ')', fin.parts === parts.length && parts.length >= 4);
+  let given = 0;
+  const s = createZipWriter({ partBytes: PART, download: async () => { given++; } });
+  for (const n of ['a', 'b', 'c']) await s.add('Stop/' + n + '.bin', memSource(bytesOf(2000, 3)));
+  const left = s.abort();
+  check('zip: a stopped run tells what was delivered and what was dropped', given === 1 && left.parts === 1 && left.files === 1 && left.bytes === 2000);
 
   const dir = mkdtempSync(join(tmpdir(), 's4-zip-'));
   try {

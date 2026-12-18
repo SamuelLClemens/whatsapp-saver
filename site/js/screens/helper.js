@@ -84,12 +84,15 @@ export function render(root) {
   );
 
   const when = el('section', null, 'card');
+  const first = el('div', null, 'actions');
+  first.append(linkButton(T.helper_open_the_browser_tool, '#/pick'));
   when.append(
     el('h2', T.helper_when_to_use_it),
-    el('p', T.helper_use_the_helper_if),
     el('p', T.helper_a_backup_that_has),
+    first,
+    el('p', T.helper_use_the_helper_if),
+    el('p', T.helper_to_make_one_without),
   );
-  when.append(linkButton(T.helper_open_the_browser_tool, '#/pick', 'secondary'));
   root.append(when);
 
   const before = el('section', null, 'card');
@@ -140,6 +143,15 @@ export function render(root) {
   );
   root.append(warn);
   root.append(el('p', T.helper_this_step_has_not, 'msg'));
+
+  const back = el('section', null, 'card');
+  back.id = 'put-back';
+  back.append(
+    el('h2', T.helper_when_finished),
+    el('p', T.helper_put_back_only),
+    list('ul', [T.helper_encrypt_again, T.helper_terminal_off_again]),
+  );
+  root.append(back);
 
   const check = el('section', null, 'card');
   check.append(

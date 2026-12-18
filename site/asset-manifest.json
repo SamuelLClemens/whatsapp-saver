@@ -1,5 +1,5 @@
 {
- "version": "b0a2a31d60",
+ "version": "565f83a6ca",
  "files": {
   "index.html": "f9de535c3c10",
   "sw.js": "b57580de0b89",
@@ -17,19 +17,19 @@
   "js/lib/icons.js": "04677d2950b5",
   "js/lib/ics.js": "10a475b8fd17",
   "js/lib/report.js": "c1a43452bdce",
-  "js/lib/save.js": "9a4ae8da409a",
+  "js/lib/save.js": "551ed93352bf",
   "js/lib/session.js": "4aea582b7b95",
   "js/lib/sha256.js": "e63d918824b4",
   "js/lib/update.js": "61bd8ca7cb49",
-  "js/screens/done.js": "9d661e52d95f",
+  "js/screens/done.js": "884b8420f5f0",
   "js/screens/free.js": "cae33d3d6708",
   "js/screens/guide.js": "69ab3fe74213",
-  "js/screens/helper.js": "e82a7c496d09",
+  "js/screens/helper.js": "ec21665381a8",
   "js/screens/home.js": "b3df44d3301f",
   "js/screens/notfound.js": "5ecbe0f05098",
   "js/screens/pick.js": "6be892c71148",
-  "js/screens/progress.js": "965fe1a6b83b",
-  "js/strings.js": "4d7c2c264487",
+  "js/screens/progress.js": "658ce742470c",
+  "js/strings.js": "f54294513e22",
   "manifest.webmanifest": "98d6a240c6a3",
   "icons/icon.svg": "050eebbdfd7a"
  }
