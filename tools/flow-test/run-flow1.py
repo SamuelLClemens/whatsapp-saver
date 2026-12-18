@@ -176,6 +176,72 @@ def main_path(run, w, out, full):
     arrived(run, t + " Back from Free up to Done", "#/done")
 
 
+def shown(run, *keys):
+    """Each sentence of strings.js is on the screen, inside the window from side to side. Returns the missing ones."""
+    return json.loads(run.ev("""const { T } = await import('./js/strings.js');
+      const all = [...document.querySelectorAll('main p, main li')];
+      return JSON.stringify(%s.filter((k) => !all.some((e) => {
+        const r = e.getBoundingClientRect();
+        return T[k] && e.textContent.includes(T[k].trim()) && r.height > 0 && r.left >= 0 && r.right <= innerWidth;
+      })));""" % json.dumps(keys)))
+
+
+def safety(run, w):
+    """ZS-SAFE1: the honest safety words, and an unlocked backup that does not stay open after a stop."""
+    t = "%d px safety" % w
+    run.go("#/helper")
+    arrived(run, t + " Helper", "#/helper")
+    miss = shown(run, "helper_a_backup_that_has", "helper_use_the_helper_if", "helper_to_make_one_without", "helper_terminal_needs_permission_to",
+                 "helper_encrypt_again", "helper_terminal_off_again", "helper_this_puts_the_photos", "helper_both_ask_you_to", "helper_storage_the_items_are")
+    check(t + ": the helper page shows its advice, both 'put it back' sentences and the hedges", not miss, miss)
+    text = run.text("main") or ""
+    order = [text.find(x) for x in ("If your backup has a password, use the browser tool", "Open the browser tool", "Use the helper only if", "untick \"Encrypt local backup\"", "put the settings back", "tick the box again")]
+    check(t + ": the browser tool comes first, the way back comes after", -1 not in order and order == sorted(order), order)
+    gap = run.c.value("(() => { const b = document.querySelector(\"main .card a.btn[href='#/pick']\"); const p = [...document.querySelectorAll('main .card p')].find((x) => x.getBoundingClientRect().top >= b.getBoundingClientRect().bottom); return Math.round(p.getBoundingClientRect().top - b.getBoundingClientRect().bottom); })()")
+    check(t + ": the button does not touch the text below it (%s px)" % gap, gap >= 12, gap)
+    snap(run, "%d-7-helper" % w)
+    run.c.value("document.getElementById('put-back').scrollIntoView()")
+    snap(run, "%d-8-put-back" % w)
+
+    def open_locked(delay):
+        run.set_up("in-enc", "out-safe-%d" % w, delay)
+        click(run, "#pick-folder")
+        run.until("__t.visible('#password-box')", 30)
+        run.c.sleep(500)
+        run.c.call("Input.insertText", text=flow.PASSWORD)
+        click(run, "#unlock")
+        flow.reach_progress(run)
+        run.c.sleep(300)
+
+    run.go("#/pick")
+    run.until("document.querySelector('#pick-folder')")
+    open_locked(60)
+    check(t + ": Choose says the copies have no password", not shown(run, "dom_copies_no_password"))
+    check(t + ": the backup is open before the save (the check below can fail)", flow.closed(run) is False)
+    run.c.value("[...document.querySelectorAll('main p')].find((p) => p.textContent.startsWith('The saved copies')).scrollIntoView({ block: 'center' })")
+    snap(run, "%d-9-choose" % w)
+    click(run, "#save")
+    run.until("document.getElementById('cancel') && document.querySelector('main progress').value >= 3", 60)
+    click(run, "#cancel")
+    arrived(run, t + " Stopped", "#/done", "document.querySelector('main h1').textContent === 'Stopped'")
+    check(t + ": a stopped save closes the unlocked backup", flow.closed(run))
+    miss = shown(run, "done_the_run_was_stopped", "done_save_rest_folder", "done_backup_closed_password", "dom_copies_no_password")
+    check(t + ": Stopped says how to save the rest and that the backup is closed", not miss, miss)
+    snap(run, "%d-10-stopped" % w)
+    saved = flow.num(flow.stat(run, "n-saved"))
+    bottom(run)
+    click(run, "main a.btn[href='#/pick']")
+    arrived(run, t + " Stopped to Pick", "#/pick")
+    open_locked(0)
+    click(run, "#save")
+    arrived(run, t + " Finished", "#/done", "document.querySelector('main h1').textContent === 'Finished'")
+    skipped = flow.num(flow.stat(run, "n-skipped"))
+    check(t + ": the same backup and folder again skip what was there (%d of %d)" % (skipped, saved), saved > 0 and skipped == saved)
+    check(t + ": Done says the copies have no password", not shown(run, "dom_copies_no_password"))
+    run.c.value("[...document.querySelectorAll('main p')].find((p) => p.textContent.startsWith('The saved copies')).scrollIntoView({ block: 'center' })")
+    snap(run, "%d-11-done" % w)
+
+
 def shifts(run, w, n):
     per = {}
     for s in json.loads(run.c.value("JSON.stringify(window.__shift)")):
@@ -293,6 +359,7 @@ def main():
                 main_path(run, w, "out-path-%d-%d" % (w, n), n == 1)
                 if n == 1:
                     leaving(run, w)
+                    safety(run, w)
                     read_errors(run, w)
                     titles(run, w)
                 shifts(run, w, n)

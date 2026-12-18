@@ -279,8 +279,9 @@ ASEOF
   say "Not a photo or video (left alone): $other"
   (( links + oddname )) && say "Links and unusable names (skipped): $(( links + oddname ))"
   say ''
-  say 'Storage: the items are copied into the Photos library. With iCloud Photos on, they count against'
-  say 'your iCloud storage (5 GB on the free tier), and syncing stops when it is full.'
+  say 'Storage: the items are copied into the Photos library. With iCloud Photos on, they should count against'
+  say 'your iCloud storage (5 GB on the free tier, according to Apple), and syncing may stop when it is full.'
+  say 'We have not tried this with a real library yet, so look at how much room you have first.'
   say 'Duplicates: the chat app often saved the same pictures to the camera roll already. Photos may ask'
   say 'what to do with each duplicate. Tick "Apply to all" in that window.'
   say ''
@@ -323,7 +324,7 @@ ASEOF
       err=$(<"$TMP/err")
       if [[ $err == *'(-1743)'* || $err == *'Not authorized'* ]]; then
         say "Imported so far: $done_n of $N."
-        fail 3 'Photos did not allow this. Open System Settings, Privacy and Security, Automation, find Terminal, and turn on Photos. Then run this again.'
+        fail 3 'Photos did not allow this. Open System Settings, Privacy and Security, Automation, find Terminal, and turn on Photos. Then run this again. We have not seen this setting on a real Mac yet, so its place may differ.'
       fi
       code=''
       [[ $err =~ '\((-[0-9]+)\)' ]] && code=" (Photos error $match[1])"

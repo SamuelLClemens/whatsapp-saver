@@ -5,7 +5,8 @@
 //   await writer.add(name, source, { signal, date })  -> { status: 'saved' | 'skipped', path? }
 //                                    (the folder writer says the path it used, which may end in " (2)")
 //   await writer.finish()            -> { kind, folderName } or { kind, parts }
-//   writer.abort()                   drop anything not yet delivered
+//   writer.abort()                   drop anything not yet delivered; a ZIP writer returns { parts, files, bytes }:
+//                                    the parts delivered, and the files and bytes dropped with the unfinished one
 //
 // `name` is "Chat/2026-11/2026-11-30 14.05.12.jpg" (from proposeOutputNames). `source` is a byte source
 // { size, read(offset, length), stream?(chunkSize) }. A file is read in pieces of 1 MiB, never whole.
@@ -424,11 +425,13 @@ export function createZipWriter(options = {}) {
       return { kind: 'zip', parts: partNo };
     },
     abort() {
+      const left = { parts: partNo, files: entries.length, bytes: entries.reduce((n, e) => n + e.size, 0) };
       blobs = [];
       entries = [];
       size = 0;
       central = 0;
       sink = null;
+      return left;
     },
   };
 }
