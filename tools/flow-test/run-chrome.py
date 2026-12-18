@@ -304,7 +304,7 @@ def ux2_done(run, label, proven):
     import datetime
     r = run
     heads = r.c.value("[...document.querySelectorAll('main h1, main h2, main h3')].map(h => h.textContent).join('|')")
-    check(label + ": 'Check your copy' is told once (%s)" % heads, heads.count("Check your copy") == 1 and "Free up the phone" in heads, heads)
+    check(label + ": 'Check your copy' is told once (%s)" % heads, heads.count("Check your copy") == 1 and "free up the phone" in (r.text("#step-free") or "").lower(), heads)
     check(label + ": the one filled button is the reminder", r.c.value(FILLED) == "remind", r.c.value(FILLED))
     check(label + ": the result card is marked proven only after a proven check", r.c.value("document.querySelector('#result').classList.contains('proven')") is proven)
     has_link = r.c.value("!!document.querySelector('#step-free a[href=\"#/free-up\"]')")

@@ -132,3 +132,11 @@ h1[tabindex="-1"]:focus { outline: none; }
 @media (min-width: 64rem) {
   .done-grid { grid-template-columns: 1fr 1fr; align-items: start; }
 }
+/* On a phone a card keeps more of the narrow width for its text */
+@media (max-width: 40rem) {
+  .card { padding: var(--sp-3) var(--sp-4); }
+  .done-grid > .card { margin-top: var(--sp-4); }
+  .stats { gap: var(--sp-1) var(--sp-4); }
+  .card ul { padding-left: var(--sp-4); }
+}
+.free p { margin: var(--sp-3) 0; }

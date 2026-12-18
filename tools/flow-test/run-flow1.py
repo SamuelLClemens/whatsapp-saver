@@ -135,7 +135,10 @@ def done1(run, t, w):
     check(t + ": the heading has the focus and no frame (%s)" % frame, frame == "none", frame)
     if w < 600:
         tall = run.c.value("document.documentElement.scrollHeight")
-        check(t + ": under 2,000 px tall (%s px)" % tall, tall < 2000, tall)
+        parts = run.c.value("""[...document.querySelectorAll('body > *, main > *, main > * > *, .done-grid > * > *')].map((e) => (e.id || e.className || e.tagName) + ' ' + Math.round(e.getBoundingClientRect().height)).join(', ')""")
+        em = run.c.value("""(() => { const s = document.createElement('span'); s.textContent = 'The saved copies have no password, even if your backup has one.';
+          s.style.whiteSpace = 'nowrap'; document.querySelector('main p').append(s); const w = s.getBoundingClientRect().width; s.remove(); return Math.round(w); })()""")
+        check(t + ": under 2,000 px tall (%s px; sample line %s px wide)" % (tall, em), tall < 2000, parts)
 
 
 def counters(run, t):
@@ -329,7 +332,7 @@ def leaving(run, w):
     saved, left = flow.num(flow.stat(run, "n-saved")), flow.num(flow.stat(run, "n-left"))
     tree = run.tree("out-leave-%d" % w)
     check(t + ": it says how many were saved (%d) and left (%d), and the folder agrees" % (saved, left), saved > 0 and left > 0 and len(tree) == saved, len(tree))
-    click(run, "main a.btn[href='#/']")
+    click(run, ".brand")
     arrived(run, t + ", then Home", "#/")
     check(t + ": the question does not come back after the save has ended", run.c.value("document.getElementById('leave')") is None)
 

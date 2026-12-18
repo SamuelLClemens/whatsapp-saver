@@ -1,5 +1,5 @@
 // Done screen: one result at the top (what was saved, where it is, one main action), then the check of the copies and notes.
-import { el, list, button, linkButton, setMessage, plural, fmtBytes, OTHERS_NOTE, OTHER_ACCOUNTS_NOTE } from '../lib/dom.js';
+import { el, list, button, linkButton, setMessage, plural, fmtBytes } from '../lib/dom.js';
 import { icon, headingWithIcon } from '../lib/icons.js';
 import { makeIcs, ICS_NAME } from '../lib/ics.js';
 import { downloadBlob } from '../lib/save.js';
@@ -83,7 +83,7 @@ export function render(root) {
     });
     const act = el('div', null, 'actions');
     act.append(remind);
-    hero.append(act, remindMsg, el('p', T.done_remind_hint, 'hint'));
+    hero.append(act, remindMsg, el('p', T.done_remind_hint + (r.kind === 'folder' ? T.done_you_can_run_the : ''), 'hint'));
   }
   root.append(hero);
 
@@ -110,16 +110,16 @@ export function render(root) {
       chk.append(m);
     }
     if (v && v.notIncluded > 0) chk.append(el('p', plural(v.notIncluded, T.done_file_in_backup_was, T.done_files_in_backup_were) + T.done_not_saved_in_this + (v.notIncluded === 1 ? T.done_it_is : T.done_they_are) + T.done_not_covered));
-    if (v && v.reportWritten) chk.append(el('p', T.done_the_list_of_checked + REPORT_NAME + '".'));
-    if (any) chk.append(el('p', proven ? T.done_look_anyway : T.done_open_the_folder_and));
+    if (v && v.reportWritten) chk.append(el('p', T.done_the_list_of_checked + REPORT_NAME + '".', 'hint'));
+    if (any && !proven) chk.append(el('p', T.done_open_the_folder_and));
     const free = el('div', null, 'free');
     free.id = 'step-free';
-    free.append(el('h3', T.done_free_up_heading));
+    // When proven, the button names the step, so it needs no heading of its own
     if (proven) {
       free.append(el('p', T.done_once_you_are_sure));
       free.append(linkButton(T.done_read_the_guide_free, '#/free-up', 'secondary'));
     } else {
-      free.append(el('p', T.done_not_yet_free_up));
+      free.append(el('h3', T.done_free_up_heading), el('p', T.done_not_yet_free_up));
     }
     chk.append(free);
     cards.append(chk);
@@ -128,20 +128,17 @@ export function render(root) {
   const know = el('section', null, 'card');
   know.append(headingWithIcon('h2', T.done_good_to_know, 'info'));
   const notes = [];
-  if (any) notes.push(T.dom_copies_no_password);
-  notes.push(OTHERS_NOTE);
-  notes.push(OTHER_ACCOUNTS_NOTE);
-  if (r.kind === 'folder') notes.push(T.done_you_can_run_the);
+  // ZS-DONE1: who can see the copies, said once (the sentence starts with dom_copies_no_password, which tests look for)
+  if (any) notes.push(T.dom_copies_no_password + ' ' + T.done_privacy_more);
   notes.push(T.done_if_you_made_a);
-  notes.push(T.done_your_iphone_and_your);
+  if (!proven) notes.push(T.done_your_iphone_and_your);
   know.append(list('ul', notes));
   cards.append(know);
   root.append(cards);
 
   const actions = el('div', null, 'actions');
   const again = linkButton(stopped ? T.done_choose_backup_again : T.done_choose_another_backup, '#/pick', remindMain ? 'secondary' : '');
-  const home = linkButton(T.done_back_to_the_start, '#/', 'secondary');
-  for (const a of [again, home]) a.addEventListener('click', clearBackup);
-  actions.append(again, home);
+  again.addEventListener('click', clearBackup);
+  actions.append(again); // the header link goes home; the backup was already closed when the run ended
   root.append(actions);
 }
