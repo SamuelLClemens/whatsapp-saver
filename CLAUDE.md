@@ -81,6 +81,7 @@ Media comes first. Chat text is a later, smaller goal. iPhone first; Android and
 - Reader proof: a full run on the fixture backup lists every fixture file with its chat and date.
 - The fixture's `ChatStorage.sqlite-wal` bytes change every run (random WAL salts); the rows do not.
   Compare decoded rows, never WAL bytes. A tool that reads the chat database must read its `-wal`.
+- `run-flow1.py --shots` pictures hold the first window only; measure lower parts with a check, not by eye.
 - Real proof: the owner runs it on their own backup. Report counts and sizes, never content.
 
 ## Git
