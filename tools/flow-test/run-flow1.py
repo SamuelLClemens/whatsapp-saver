@@ -124,6 +124,51 @@ def pick(run, inn, out, delay=0):
     click(run, "#pick-folder")
 
 
+MAC_SAMPLE_PX = 708  # the sample line on Done, measured on the Mac at 375 px (ZS-DONE1, 2026-12-18)
+FILLED = "[...document.querySelectorAll('main .btn:not(.secondary)')].filter((b) => b.getBoundingClientRect().height > 0).length"
+
+
+def done1(run, t, w):
+    """ZS-DONE1: one filled button, no frame on the heading, and at 375 px a Done screen under 2,000 px tall."""
+    n = run.c.value(FILLED)
+    check(t + ": one filled button (%s)" % n, n == 1, n)
+    frame = run.c.value("(() => { const h = document.querySelector('main h1'); return document.activeElement === h ? getComputedStyle(h).outlineStyle : 'not focused'; })()")
+    check(t + ": the heading has the focus and no frame (%s)" % frame, frame == "none", frame)
+    if w >= 1000:
+        lines = run.c.value("""(() => { const b = document.querySelector('#remind'); if (!b) return -1;
+          const cs = getComputedStyle(b); const text = b.getBoundingClientRect().height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+          return Math.max(1, Math.round(text / parseFloat(cs.lineHeight) - 0.4)); })()""")
+        why = run.c.value("""(() => { const b = document.querySelector('#remind'); if (!b) return 'none'; const cs = getComputedStyle(b);
+          return [Math.round(b.getBoundingClientRect().width), Math.round(b.parentElement.getBoundingClientRect().width), cs.flex, cs.maxWidth, cs.lineHeight, Math.round(b.getBoundingClientRect().height)].join(' '); })()""")
+        check(t + ": the main button holds its words on one line (%s)" % lines, lines == 1, why)
+        hs = run.c.value("[...document.querySelectorAll('.done-grid > .card')].map((e) => Math.round(e.getBoundingClientRect().height))")
+        check(t + ": the two cards side by side are the same height (%s)" % hs, len(hs) == 2 and hs[0] == hs[1], hs)
+    if w < 600:
+        tall = run.c.value("document.documentElement.scrollHeight")
+        parts = run.c.value("""[...document.querySelectorAll('body > *, main > *, main > * > *, .done-grid > * > *')].map((e) => (e.id || e.className || e.tagName) + ' ' + Math.round(e.getBoundingClientRect().height)).join(', ')""")
+        em = run.c.value("""(() => { const s = document.createElement('span'); s.textContent = 'The saved copies have no password, even if your backup has one.';
+          s.style.whiteSpace = 'nowrap'; document.querySelector('main p').append(s); const w = s.getBoundingClientRect().width; s.remove(); return Math.round(w); })()""")
+        # The limit is for the Mac system font, where the audit measured 3,334 px. A wider system font (Linux in CI)
+        # wraps more lines from the same words, so the limit grows by the measured width ratio, at most 12 percent.
+        limit = round(2000 * min(max(em / MAC_SAMPLE_PX, 1.0), 1.12))
+        check(t + ": under %s px tall (%s px; sample line %s px wide, %s on the Mac)" % (limit, tall, em, MAC_SAMPLE_PX), tall < limit, parts)
+
+
+def counters(run, t):
+    """ZS-DONE1: Saving shows one counter, not two that disagree."""
+    n = run.c.value("""[...document.querySelectorAll('main *')].filter((e) => { const r = e.getBoundingClientRect();
+      return r.width > 1 && r.height > 1 && [...e.childNodes].some((c) => c.nodeType === 3 && /\\d+ of \\d+/.test(c.textContent)); }).length""")
+    check(t + ": one counter on the screen (%s)" % n, n == 1, n)
+
+
+def guide_gap(run, t):
+    """ZS-DONE1: each guide number sits clear of the heading or step above it (8 px or more)."""
+    gap = run.c.value("""(() => { let min = 1e9; for (const ol of document.querySelectorAll('main ol.steps')) { let prev = ol.previousElementSibling;
+      for (const li of ol.children) { const top = li.getBoundingClientRect().top + parseFloat(getComputedStyle(li, '::before').top);
+        if (prev) min = Math.min(min, top - prev.getBoundingClientRect().bottom); prev = li; } } return Math.round(min); })()""")
+    check(t + ": the guide numbers are clear of the text above (%s px)" % gap, gap >= 8, gap)
+
+
 def walk(run, w):
     """Every screen by real clicks, each left from its bottom, then the browser's Back."""
     t = "%d px" % w
@@ -132,6 +177,8 @@ def walk(run, w):
         bottom(run)
         click(run, "main a[href='%s']" % h)
         arrived(run, "%s Home to %s" % (t, name), h)
+        if name == "Guide":
+            guide_gap(run, t + " Guide")
         bottom(run)
         back(run)
         arrived(run, "%s Back from %s to Home" % (t, name), "#/")
@@ -162,10 +209,15 @@ def main_path(run, w, out, full):
     bottom(run)
     click(run, "#save")
     arrived(run, t + " Saving", "#/progress", "document.querySelector('#cancel')")
+    if run.until("location.hash === '#/progress' && / of /.test((document.getElementById('count') || {}).textContent || '')", 10):
+        counters(run, t + " Saving")
+    else:
+        check(t + " Saving: the counter was seen", False)
     if full:
         snap(run, "%d-3-saving" % w)
     arrived(run, t + " Done", "#/done")
     run.c.sleep(700)
+    done1(run, t + " Done", w)
     if full:
         snap(run, "%d-4-done" % w)
     bottom(run)
@@ -218,7 +270,7 @@ def safety(run, w):
     open_locked(60)
     check(t + ": Choose says the copies have no password", not shown(run, "dom_copies_no_password"))
     check(t + ": the backup is open before the save (the check below can fail)", flow.closed(run) is False)
-    run.c.value("[...document.querySelectorAll('main p')].find((p) => p.textContent.startsWith('The saved copies')).scrollIntoView({ block: 'center' })")
+    run.c.value("[...document.querySelectorAll('main p, main li')].find((p) => p.textContent.startsWith('The saved copies')).scrollIntoView({ block: 'center' })")
     snap(run, "%d-9-choose" % w)
     click(run, "#save")
     run.until("document.getElementById('cancel') && document.querySelector('main progress').value >= 3", 60)
@@ -227,6 +279,8 @@ def safety(run, w):
     check(t + ": a stopped save closes the unlocked backup", flow.closed(run))
     miss = shown(run, "done_the_run_was_stopped", "done_save_rest_folder", "done_backup_closed_password", "dom_copies_no_password")
     check(t + ": Stopped says how to save the rest and that the backup is closed", not miss, miss)
+    n = run.c.value(FILLED)
+    check(t + ": Stopped has one filled button, Choose the backup again (%s)" % n, n == 1 and run.c.value("document.querySelector('main a.btn:not(.secondary)').getAttribute('href')") == "#/pick", n)
     snap(run, "%d-10-stopped" % w)
     saved = flow.num(flow.stat(run, "n-saved"))
     bottom(run)
@@ -238,7 +292,7 @@ def safety(run, w):
     skipped = flow.num(flow.stat(run, "n-skipped"))
     check(t + ": the same backup and folder again skip what was there (%d of %d)" % (skipped, saved), saved > 0 and skipped == saved)
     check(t + ": Done says the copies have no password", not shown(run, "dom_copies_no_password"))
-    run.c.value("[...document.querySelectorAll('main p')].find((p) => p.textContent.startsWith('The saved copies')).scrollIntoView({ block: 'center' })")
+    run.c.value("[...document.querySelectorAll('main p, main li')].find((p) => p.textContent.startsWith('The saved copies')).scrollIntoView({ block: 'center' })")
     snap(run, "%d-11-done" % w)
 
 
@@ -291,7 +345,7 @@ def leaving(run, w):
     saved, left = flow.num(flow.stat(run, "n-saved")), flow.num(flow.stat(run, "n-left"))
     tree = run.tree("out-leave-%d" % w)
     check(t + ": it says how many were saved (%d) and left (%d), and the folder agrees" % (saved, left), saved > 0 and left > 0 and len(tree) == saved, len(tree))
-    click(run, "main a.btn[href='#/']")
+    click(run, ".brand")
     arrived(run, t + ", then Home", "#/")
     check(t + ": the question does not come back after the save has ended", run.c.value("document.getElementById('leave')") is None)
 

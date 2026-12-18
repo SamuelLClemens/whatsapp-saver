@@ -1,5 +1,5 @@
 // Home screen: says in plain words what the tool will do and that nothing leaves the device.
-import { el, list as listOf, linkButton, OTHERS_NOTE, LOCAL_NOTE } from "../lib/dom.js";
+import { el, list as listOf, linkButton, OTHERS_NOTE, OTHER_ACCOUNTS_NOTE } from "../lib/dom.js";
 import { icon, headingWithIcon } from "../lib/icons.js";
 import { T } from '../strings.js';
 
@@ -26,7 +26,7 @@ export function render(root) {
     headingWithIcon("h2", T.home_nothing_leaves_your_device, "shield"),
     el("p", T.home_there_is_no_server),
     el("p", OTHERS_NOTE),
-    el("p", LOCAL_NOTE),
+    el("p", OTHER_ACCOUNTS_NOTE),
   );
   const limits = el("section", null, "card");
   limits.append(

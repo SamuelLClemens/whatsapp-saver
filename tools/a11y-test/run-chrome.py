@@ -210,8 +210,8 @@ def keyboard_flow(run, width):
     check(tag + ": Enter on 'Save' ends on the done screen", ok, run.hash())
     run.until("document.activeElement && document.activeElement.tagName === 'H1'", 5)  # the screen loads after the hash changes
     check(tag + ": focus is on the done heading", c.value("document.activeElement && document.activeElement.tagName") == "H1")
-    n = tab_until(run, "e.getAttribute('href') === '#/'", limit=20)
-    check(tag + ": Tab reaches 'Back to the start' on the done screen", n is not None)
+    n = tab_until(run, "e.getAttribute('href') === '#/pick'", limit=20)
+    check(tag + ": Tab reaches 'Choose another backup' on the done screen", n is not None)
 
 
 def main():

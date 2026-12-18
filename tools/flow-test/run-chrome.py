@@ -194,7 +194,8 @@ def tick_all(run):
 
 def save_and_wait(run, timeout=120):
     run.click("#save")
-    return run.until("location.hash === '#/done'", timeout)
+    # the route changes before the Done module has loaded and drawn (see stat below): wait for the result card too
+    return run.until("location.hash === '#/done'", timeout) and run.until("!!document.getElementById('result')", 15)
 
 
 def closed(run):
@@ -296,16 +297,19 @@ def next_month_utc(today):
     return today.replace(year=y, month=m, day=min(today.day, calendar.monthrange(y, m)[1]))
 
 
+FILLED = "[...document.querySelectorAll('main .btn:not(.secondary)')].filter((b) => b.getBoundingClientRect().height > 0).map((b) => b.id || b.getAttribute('href')).join('|')"
+
+
 def ux2_done(run, label, proven):
-    """ZS-UX2: the done screen shows three next steps; the reminder file is made in the page."""
+    """ZS-UX2 and ZS-DONE1: one result with one filled button (the reminder), "Check your copy" told once; the reminder file is made in the page."""
     import datetime
     r = run
-    check(label + ": the done screen shows three next steps",
-          r.c.value("[...document.querySelectorAll('#next-steps h3')].map(h => h.textContent).join('|')") == "1. Check your copy|2. Free up the phone|3. Save again next month")
+    heads = r.c.value("[...document.querySelectorAll('main h1, main h2, main h3')].map(h => h.textContent).join('|')")
+    check(label + ": 'Check your copy' is told once (%s)" % heads, heads.count("Check your copy") == 1 and "free up the phone" in (r.text("#step-free") or "").lower(), heads)
+    check(label + ": the one filled button is the reminder", r.c.value(FILLED) == "remind", r.c.value(FILLED))
+    check(label + ": the result card is marked proven only after a proven check", r.c.value("document.querySelector('#result').classList.contains('proven')") is proven)
     has_link = r.c.value("!!document.querySelector('#step-free a[href=\"#/free-up\"]')")
     check(label + ": 'free up the phone' link " + ("is offered after a proven check" if proven else "is NOT offered when the copies are not proven"), has_link is proven, has_link)
-    icons = r.c.value("document.querySelectorAll('#next-steps h3 svg[aria-hidden=true]').length")
-    check(label + ": each next step has an icon", icons == 3, icons)
     for f in r.downloads.glob("*.ics"):
         f.unlink()
     check(label + ": the reminder button exists and is named", r.c.value("(() => { const b = document.getElementById('remind'); return !!b && b.tagName === 'BUTTON' && b.textContent.includes('reminder'); })()") is True)
@@ -321,7 +325,7 @@ def ux2_done(run, label, proven):
     check(label + ": the .ics is a calendar with CRLF line ends and an all-day date one month ahead (%s)" % want,
           txt.startswith("BEGIN:VCALENDAR\r\n") and txt.endswith("END:VCALENDAR\r\n") and "\n" not in txt.replace("\r\n", "") and ("DTSTART;VALUE=DATE:" + want) in txt, txt[:300])
     check(label + ": the .ics holds no address, no folder name and no backup data", "http" not in txt.lower() and "in-plain" not in txt and "out-a" not in txt, txt[:300])
-    check(label + ": a message says the reminder was handed to the browser", "handed to your browser" in (r.text("#next-steps .msg") or ""))
+    check(label + ": a message says the reminder was handed to the browser", "handed to your browser" in (r.text("#result .msg") or ""))
 
 
 def ux2_guide(run, tag):
@@ -445,7 +449,7 @@ def main():
         save_and_wait(run)
         note = run.text("#copy-check") or ""
         check("a kind left unticked: the done screen says those files are not covered by the check",
-              "not saved in this run because their kind was not ticked" in note, note[:300])
+              "not ticked, so" in note and "not saved or checked" in note, note[:300])
 
         # 3 encrypted: wrong password then right password
         pick_plain_folder(run, "in-enc", "out-b")
@@ -517,6 +521,7 @@ def main():
             check(label + ": the screen explains the ZIP download", "ZIP" in (run.c.value("document.body.innerText") or ""))
             tick_all(run)
             check(label + ": the run finishes", save_and_wait(run))
+            check(label + ": Done has one filled button, the reminder", run.c.value(FILLED) == "remind", run.c.value(FILLED))
             zs = run.wait_downloads(zips_before + 1)
             check(label + ": one ZIP part was downloaded", len(zs) == zips_before + 1, [z.name for z in zs])
             if len(zs) > zips_before:
@@ -546,6 +551,7 @@ def main():
         n, left = num(stat(run, "n-saved")), num(stat(run, "n-left"))
         check("zip stopped: it counts no file as saved and says why (%d saved, %d left)" % (n, left), n == 0 and left == len(tree_plain) and "so nothing was saved" in words and "stays saved" not in words, words[:300])
         check("zip stopped: no ZIP file was downloaded", not list(run.downloads.glob("*.zip")))
+        check("zip stopped: one filled button, Choose the backup again", run.c.value(FILLED) == "#/pick", run.c.value(FILLED))
         check("zip stopped: the backup is closed", closed(run))
 
         # 7 writer module: multi-part ZIP and a large encrypted file

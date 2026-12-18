@@ -33,6 +33,10 @@
   --tap: 3rem;
   --measure: 40rem;
 }
+/* ZS-DONE1: a wider column on a desktop screen; paragraphs keep a readable line length (app.css). */
+@media (min-width: 64rem) {
+  :root { --measure: 48rem; }
+}
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #121615;

@@ -4,8 +4,11 @@ import { T } from '../strings.js';
 /** Owner decision D13: shown on the home, done and helper screens. */
 export const OTHERS_NOTE = T.dom_the_saved_files_include;
 
-/** Owner decision of 2026-12-08 ("Tell the user only"): shown on the home, done and helper screens. Wording pending the owner's OK. */
+/** Owner decision of 2026-12-08 ("Tell the user only"): the full text, with the Terminal steps, is shown on the helper screen only (ZS-DONE1). Wording pending the owner's OK. */
 export const LOCAL_NOTE = T.dom_other_user_accounts_on;
+
+/** ZS-DONE1: the first sentence of LOCAL_NOTE alone, for the home and done screens. */
+export const OTHER_ACCOUNTS_NOTE = T.dom_other_accounts;
 
 export function el(tag, text, cls) {
   const e = document.createElement(tag);
