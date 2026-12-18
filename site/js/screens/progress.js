@@ -248,21 +248,24 @@ async function run(root, writer, sel, items, names) {
   bar.setAttribute('aria-label', T.progress_files_saved);
   bar.max = sel.idx.length;
   bar.value = 0;
-  const live = el('p', null, 'live');
-  live.setAttribute('role', 'status');
-  live.setAttribute('aria-live', 'polite');
-  const detail = el('p', null, 'hint');
-  detail.setAttribute('aria-hidden', 'true');
+  // ZS-DONE1: one counter on the screen, painted with the bar. Screen readers hear a calmer copy of it (`said`).
+  const count = el('p', null, 'live');
+  count.id = 'count';
+  count.setAttribute('aria-hidden', 'true');
+  const said = el('p', null, 'sr-only');
+  said.setAttribute('role', 'status');
+  said.setAttribute('aria-live', 'polite');
   const cancel = button(T.progress_cancel, 'secondary');
   cancel.id = 'cancel';
-  root.append(bar, live, detail, el('p', T.progress_keep_this_page_open), cancel);
+  root.append(bar, count, said, el('p', T.progress_keep_this_page_open), cancel);
+  const tell = (text) => { count.textContent = text; said.textContent = text; };
   arrive(root);
 
   const ctl = new AbortController();
   const result = { saved: 0, skipped: 0, failed: 0, cancelled: false, total: sel.idx.length, bytes: 0, reasons: {}, kind: writer.kind, encrypted: session.backup.encrypted, folderName: '', parts: 0, verify: null };
   const handled = []; // { path, backupPath } of every file now in the folder, for the check at the end
   const stop = () => ctl.abort();
-  const stopNow = () => { cancel.disabled = true; live.textContent = T.progress_stopping; stop(); };
+  const stopNow = () => { cancel.disabled = true; tell(T.progress_stopping); stop(); };
   cancel.addEventListener('click', stopNow);
   const ask = leaveQuestion(stopNow);
   root.append(ask);
@@ -276,13 +279,13 @@ async function run(root, writer, sel, items, names) {
   let doneBytes = 0;
   const totalBytes = sel.bytes;
   function paint(force) {
-    if (barGate(force)) {
-      bar.value = done;
-      detail.textContent = fmtCount(done) + T.common_of + fmtCount(result.total) + T.progress_files + fmtBytes(doneBytes) + T.common_of + fmtBytes(totalBytes);
-    }
-    if (liveGate(force)) {
-      live.textContent = T.progress_handled + fmtCount(done) + T.common_of + fmtCount(result.total) + T.common_files_dot + (result.failed ? ' ' + plural(result.failed, T.common_problem, T.common_problems) + '.' : '');
-    }
+    if (ctl.signal.aborted) return; // the stopping line stays until the screen changes
+    if (!barGate(force)) return;
+    bar.value = done;
+    const text = T.progress_handled + fmtCount(done) + T.common_of + fmtCount(result.total) + T.progress_files + fmtBytes(doneBytes) + T.common_of + fmtBytes(totalBytes) + '.' +
+      (result.failed ? ' ' + plural(result.failed, T.common_problem, T.common_problems) + '.' : '');
+    count.textContent = text;
+    if (liveGate(force)) said.textContent = text;
   }
   paint(true);
 
@@ -315,7 +318,7 @@ async function run(root, writer, sel, items, names) {
     result.cancelled = ctl.signal.aborted;
     if (result.cancelled) dropUnfinished(writer, result);
     else {
-      live.textContent = T.progress_finishing;
+      tell(T.progress_finishing);
       const f = await writer.finish();
       result.folderName = f.folderName || '';
       result.parts = f.parts || 0;
@@ -325,12 +328,12 @@ async function run(root, writer, sel, items, names) {
         bar.setAttribute('aria-label', T.progress_copies_checked);
         bar.max = handled.length;
         bar.value = 0;
-        live.textContent = T.progress_reading_every_saved_file;
+        tell(T.progress_reading_every_saved_file);
         try {
           result.verify = await verifyFolder(writer.root, handled, {
             signal: ctl.signal,
             getSource: session.backup.getSource,
-            onProgress: (n, of) => { bar.value = n; detail.textContent = fmtCount(n) + T.common_of + fmtCount(of) + T.common_files_checked; },
+            onProgress: (n, of) => { bar.value = n; count.textContent = fmtCount(n) + T.common_of + fmtCount(of) + T.common_files_checked + '.'; },
           });
         } catch (e) {
           result.verify = { checked: handled.length, ok: 0, mismatched: 0, unreadable: 0, reportWritten: false, stopped: true };
