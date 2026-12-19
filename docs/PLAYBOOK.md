@@ -25,7 +25,7 @@ Launch entry `whatsapp-saver` in `.claude/launch.json` (port 8766).
 Node is at `~/.local/bin/node`, not on PATH.
 
 ## 4. Before any push (local, in this order)
-1. `python3 scripts/check.py` (16 guards) and `python3 scripts/lint.py` (finding count must be 0).
+1. `python3 scripts/check.py` (18 guards) and `python3 scripts/lint.py` (finding count must be 0).
 2. Parse-check edited JS: `jsc -m FILE`. `node --check` passes a broken module in a `.js` file: check a copy named `.mjs`.
 3. Reader proof: a full run on the fixture backup lists every fixture file with its chat and date.
 4. Privacy proof: the network log of a full run shows only same-origin requests.
@@ -49,6 +49,7 @@ Node is at `~/.local/bin/node`, not on PATH.
 - `run-flow1.py --shots` pictures hold the first window only.
 - Never put real backup data (names, numbers, chat titles, files) in fixtures, logs, screenshots or commits. Probe scripts print counts and sizes only.
 - The tool only reads the backup; it never changes anything in it.
+- 2026-12-19: edges of fields and containers use `--border` (3:1 or more), never `--line` (decoration only); the contrast guard reads `site/css/tokens.css`. The release guard compares `site/` to `origin/main`: after any shipped change run `python3 scripts/build-manifest.py`.
 
 ## 8. Needs the owner
 - Real proof: the owner runs it on their own backup; report counts and sizes, never content.
