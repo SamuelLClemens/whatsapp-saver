@@ -16,15 +16,16 @@
 <a class="skip" href="#view">Skip to the content</a>
 <div class="banner" role="note"><strong>Test version.</strong> This tool is still being built and tested. Do not rely on it yet.</div>
 <div id="update" class="update" role="status" hidden>
-  <span>A newer version is ready.</span>
+  <span id="update-ready">A newer version is ready.</span>
   <button type="button" id="update-go" class="btn">Reload now</button>
+  <span id="update-failed" hidden></span>
   <span id="update-note" hidden>Not reloaded: something you typed or a backup you opened would be lost. Finish first, then press the button again.</span>
 </div>
 <header class="top"><a class="brand" href="#/">Zimsaved</a></header>
 <main id="view" tabindex="-1"></main>
 <footer class="foot">
   <p class="version">Version <span id="version">checking</span></p>
-  <p class="version">Nothing you choose here leaves this device.</p>
+  <p class="version">Nothing you choose here leaves this device. The page itself is served by a static host; no server receives your backup.</p>
   <p class="version" id="unaffiliated">The media comes from the WhatsApp app on your iPhone. Zimsaved is not affiliated with or endorsed by WhatsApp or Meta.</p>
 </footer>
 <noscript><p class="noscript">This page needs JavaScript to run. Nothing is sent anywhere.</p></noscript>

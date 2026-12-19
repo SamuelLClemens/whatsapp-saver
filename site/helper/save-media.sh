@@ -6,9 +6,13 @@
 #  - It only reads the backup. Manifest.db is opened read-only and immutable, so SQLite creates no
 #    -wal or -shm file next to it. Nothing in the backup folder is written, moved or deleted.
 #  - It makes no network call of any kind and uses only tools that ship with macOS.
-#  - The chat database is copied into a private temporary folder (mode 700, a new name each run),
-#    which is removed on success, on failure and on Ctrl-C. A folder left behind by a run that was
-#    killed outright is swept at the next start (only the user's own, only when over an hour old).
+#  - DISCLOSURE: the chat database (ChatStorage.sqlite and its -wal file, which hold the text of your
+#    chats) is copied into a temporary folder on this Mac so it can be read. The folder sits inside a
+#    private parent (mode 700) in the system temporary folder, is made with mktemp (mode 700, a new name
+#    each run), and is removed on success, on failure, on Ctrl-C (INT), on TERM and on HUP (traps on
+#    EXIT, INT, TERM and HUP). The copy never leaves the Mac. A folder left behind by a run that was
+#    killed outright (SIGKILL) or by a power loss is swept at the next start (only the user's own,
+#    only when over an hour old).
 #  - Everything it writes is owner-only: folders 700, files 600 (umask 077 and an explicit chmod).
 #  - Data from the backup is never run as code and never pasted into SQL. Names are cleaned in SQL.
 #  - Nothing is read from standard input (this script may itself arrive on standard input).
@@ -151,11 +155,15 @@ main() {
   fi
 
   # ---- stage the chat database in a private folder ------------------------------------------
-  # Sweep what an earlier run left if it was killed with SIGKILL or lost power: only this user's own
-  # real folders (never a link), named zimsaved-work.* (or the older wa-saver.*), untouched for over an hour (a live run is younger).
-  local stale
-  for stale in "${TMPDIR:-/tmp}"/zimsaved-work.*(N/Umm+60) "${TMPDIR:-/tmp}"/wa-saver.*(N/Umm+60); do rm -rf -- "$stale" 2>/dev/null; done
-  TMP=$(mktemp -d "${TMPDIR:-/tmp}/zimsaved-work.XXXXXXXX" 2>/dev/null) || fail 1 'Could not make a temporary folder.'
+  # The copy lives in a private parent folder (mode 700, owned by this user, never a link) inside the
+  # system temporary folder, in a folder named zimsaved-work.*. Traps on EXIT, INT, TERM and HUP remove it.
+  # Only SIGKILL or a power loss can leave it: the next start sweeps this user's own folders older than an hour.
+  local PRIV="${TMPDIR:-/tmp}/zimsaved-private-$(id -u)" stale
+  if [[ ! -e $PRIV && ! -L $PRIV ]]; then mkdir -m 700 -- "$PRIV" 2>/dev/null; fi
+  if [[ -L $PRIV || ! -d $PRIV || ! -O $PRIV ]]; then fail 1 'Could not make a private temporary folder.'; fi
+  chmod 700 "$PRIV" || fail 1 'Could not make a private temporary folder.'
+  for stale in "$PRIV"/zimsaved-work.*(N/Umm+60) "${TMPDIR:-/tmp}"/zimsaved-work.*(N/Umm+60) "${TMPDIR:-/tmp}"/wa-saver.*(N/Umm+60); do rm -rf -- "$stale" 2>/dev/null; done
+  TMP=$(mktemp -d "$PRIV/zimsaved-work.XXXXXXXX" 2>/dev/null) || fail 1 'Could not make a temporary folder.'
   chmod 700 "$TMP" || fail 1 'Could not make a private temporary folder.'
 
   local enc=${BACKUP//\%/%25}

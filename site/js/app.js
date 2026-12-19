@@ -76,4 +76,12 @@ initUpdates({
   onBusy() {
     document.getElementById("update-note").hidden = false;
   },
+  onFailed() {
+    const note = document.getElementById("update-failed");
+    note.textContent = T.update_could_not_finish;
+    note.hidden = false;
+    document.getElementById("update-ready").hidden = true;
+    document.getElementById("update-go").hidden = true;
+    document.getElementById("update").hidden = false;
+  },
 });

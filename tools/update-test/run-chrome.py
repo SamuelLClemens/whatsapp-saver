@@ -9,6 +9,9 @@ Scenarios (one fresh Chrome profile each):
   old-<sha>     an older release (first ever, last before the rename) is installed, then the current one is served.
   next-release  the current release is installed, then a changed release is served (the normal case from now on).
   busy          a page with typed text or an open backup is never reloaded, also not by another tab's update.
+  failed-install  a release that cannot finish installing is reported to the person; the running copy carries on.
+  bare-registration  a worker registered without ?v= refuses to install (no made-up cache).
+  offline-uncached   offline, an uncached file ends as a network error.
 Static checks: every past start_url, scope, service worker path and cache name from git history; no storage API
 is used by the app (so a new one forces this test to be extended).
 Needs full git history (CI: fetch-depth 0). Exit 0 only when every check passes.
@@ -71,6 +74,12 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path.split("?")[0].endswith(("/sw.js", "/asset-manifest.json")):
             self.send_header("Cache-Control", "no-cache")
         super().end_headers()
+    def do_GET(self):
+        if getattr(self.server, "drop", False):          # simulated outage: close the connection without an answer
+            self.close_connection = True
+            self.connection.close()
+            return
+        super().do_GET()
     def log_message(self, *a):
         pass
 
@@ -262,6 +271,85 @@ def scenario_busy(srv, base, cur_tree, next_tree):
         br.stop()
 
 
+def scenario_failed_install(srv, base, cur_tree, work):
+    """A next release whose manifest names a file that cannot be downloaded: the install cannot finish.
+    The running copy must carry on, offer no reload, and tell the person in plain words (ZS-D1)."""
+    print("-- failed-install", flush=True)
+    bad = work / "failed"
+    shutil.copytree(cur_tree, bad)
+    m = manifest_of(bad)
+    m["version"] = "failedinstall"
+    m["files"]["js/not-shipped.js"] = "000000000000"      # listed, but absent on the server: addAll rejects
+    (bad / "asset-manifest.json").write_text(json.dumps(m))
+    br, t = install_old(srv, base, cur_tree)
+    try:
+        cur_v = manifest_of(cur_tree)["version"]
+        t.ev("window.__marker = 'same-page';")
+        srv.root = bad
+        t.ev("document.dispatchEvent(new Event('visibilitychange'));")
+        shown = t.until("document.getElementById('update-failed').hidden === false", 25)
+        check("failed-install: the person is told the update could not finish", shown)
+        txt = t.ev("return document.getElementById('update-failed').textContent;") or ""
+        check("failed-install: the text is the one in strings.js", "could not finish" in txt, txt)
+        check("failed-install: no reload is offered (button and 'newer version' line hidden)",
+              t.ev("return document.getElementById('update-go').hidden && document.getElementById('update-ready').hidden;") is True)
+        st = t.ev(CACHE_STATE)
+        check("failed-install: the running copy is untouched (same page, same version, same controller)",
+              t.ev("return window.__marker;") == "same-page" and st["ctl"] == cur_v and st["version"] == cur_v, st)
+        check("failed-install: no half-filled cache is activated for the failed release (controller stays on the running copy)",
+              st["ctl"] == cur_v, st)
+    finally:
+        br.stop()
+
+
+def scenario_bare_registration(srv, base, cur_tree):
+    """A registration without ?v= is refused: no zimsaved-dev cache appears (ZS-D1)."""
+    print("-- bare-registration", flush=True)
+    srv.root = cur_tree
+    br = Browser()
+    t = br.tab
+    try:
+        t.load(base)
+        t.until("navigator.serviceWorker.controller")
+        t.ev("for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();"
+             " for (const n of await caches.keys()) await caches.delete(n); return true;")
+        state = t.ev("""
+          let state = 'none';
+          try {
+            const reg = await navigator.serviceWorker.register('sw.js');
+            const w = reg.installing || reg.waiting || reg.active;
+            await new Promise((ok) => { if (!w || w.state === 'redundant') return ok(); w.addEventListener('statechange', () => { if (w.state === 'redundant' || w.state === 'activated') ok(); }); setTimeout(ok, 8000); });
+            state = w ? w.state : 'none';
+          } catch (e) { state = 'rejected'; }
+          return { state, names: await caches.keys() };""")
+        check("bare-registration: the worker without ?v= does not install (redundant or rejected)",
+              state and state["state"] in ("redundant", "rejected"), state)
+        check("bare-registration: no zimsaved-dev or other cache is created", state and state["names"] == [], state)
+    finally:
+        br.stop()
+
+
+def scenario_offline_uncached(srv, base, cur_tree):
+    """Offline, an uncached non-navigation request ends as a plain network error (a rejected fetch), and a
+    cached file still answers (ZS-D1)."""
+    print("-- offline-uncached", flush=True)
+    srv.root = cur_tree
+    br, t = install_old(srv, base, cur_tree)
+    try:
+        srv.drop = True
+        r = t.ev("""
+          let uncached = 'answered';
+          try { await fetch('js/never-cached-' + Date.now() + '.js'); } catch (e) { uncached = 'network-error'; }
+          let cached = 'failed';
+          try { cached = (await fetch('js/app.js')).ok ? 'ok' : 'not-ok'; } catch (e) { cached = 'failed'; }
+          return { uncached, cached };""")
+        check("offline-uncached: an uncached file ends as a network error, not a thrown exception in the worker", r and r["uncached"] == "network-error", r)
+        check("offline-uncached: a cached file still answers offline", r and r["cached"] == "ok", r)
+    finally:
+        srv.drop = False
+        br.stop()
+
+
 def build_release_two(cur, dest):
     """Release 2 for the proof: a temp copy of the current site with one shipped file changed and the manifest rebuilt by the
     project's own builder (scripts/build-manifest.py, pointed at the copy). The real site/ is never touched."""
@@ -396,6 +484,9 @@ def main():
             scenario_update(srv, base, "old-" + label, old, cur, "whatsapp-saver-")
         scenario_update(srv, base, "next-release", cur, nxt, "zimsaved-")
         scenario_busy(srv, base, cur, nxt)
+        scenario_failed_install(srv, base, cur, work)
+        scenario_bare_registration(srv, base, cur)
+        scenario_offline_uncached(srv, base, cur)
         rel2 = build_release_two(cur, work / "release2")
         for width in (375, 1440):
             scenario_proof(srv, base, cur, rel2, width)
