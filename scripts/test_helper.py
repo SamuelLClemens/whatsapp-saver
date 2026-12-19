@@ -272,7 +272,11 @@ def run(args, home, tmpdir, stdin=None, script=HELPER, **extra):
                           input=stdin)
 
 PREFIX = "zimsaved-work."                 # the helper's temporary folder; "wa-saver." is the old name, still swept
-def leftovers(tmpdir): return sorted(p.name for p in list(Path(tmpdir).glob(PREFIX + "*")) + list(Path(tmpdir).glob("wa-saver.*")))
+def work_dirs(tmpdir):
+    """The helper's private working folders: inside its private parent, or (older versions) directly in the temp folder."""
+    t = Path(tmpdir)
+    return list(t.glob("zimsaved-private-*/" + PREFIX + "*")) + list(t.glob(PREFIX + "*"))
+def leftovers(tmpdir): return sorted(p.name for p in work_dirs(tmpdir) + list(Path(tmpdir).glob("wa-saver.*")))
 
 def web_text(name):
     """The two warning texts as site/js/screens/progress.js shows them (the sentences live in site/js/strings.js)."""
@@ -534,16 +538,35 @@ def run_all(sandbox, has_plutil):
                          preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
     seen = False
     for _ in range(150):
-        d = list(ctmp.glob(PREFIX + "*"))
+        d = work_dirs(ctmp)
         if d and (d[0] / "ChatStorage.sqlite").exists(): seen = True; break
         time.sleep(0.1)
-    mode = oct((list(ctmp.glob(PREFIX + "*")) or [ctmp])[0].stat().st_mode & 0o777)
+    mode = oct((work_dirs(ctmp) or [ctmp])[0].stat().st_mode & 0o777)
     os.killpg(p.pid, signal.SIGINT)
     try: rc = p.wait(timeout=20)
     except subprocess.TimeoutExpired: os.killpg(p.pid, signal.SIGKILL); rc = None
     check("Ctrl-C: private folder existed with mode 700 while running", seen and mode == "0o700", (seen, mode))
     check("Ctrl-C: helper stops with 130 and removes the private folder, output folder not created",
           rc == 130 and leftovers(ctmp) == [] and not (sandbox / "out11").exists(), (rc, leftovers(ctmp)))
+
+    # 11a. terminate (SIGTERM): the private folder is removed too, and its parent is owner-only
+    ttmp = sandbox / "ttmp"; ttmp.mkdir()
+    p = subprocess.Popen([ZSH, str(HELPER), "--backup", str(backup), "--out", str(sandbox / "out11t"), "--no-open"],
+                         env=env_for(home, ttmp, WA_SAVER_TEST_SLEEP="60"), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         stdin=subprocess.DEVNULL, start_new_session=True)
+    seen = False
+    for _ in range(150):
+        d = work_dirs(ttmp)
+        if d and (d[0] / "ChatStorage.sqlite").exists(): seen = True; break
+        time.sleep(0.1)
+    parents = list(ttmp.glob("zimsaved-private-*"))
+    pmode = oct(parents[0].stat().st_mode & 0o777) if parents else None
+    os.killpg(p.pid, signal.SIGTERM)
+    try: rc = p.wait(timeout=20)
+    except subprocess.TimeoutExpired: os.killpg(p.pid, signal.SIGKILL); rc = None
+    check("terminate: the copy of the chat database sat in a parent folder with mode 700 while running", seen and pmode == "0o700", (seen, pmode))
+    check("terminate: helper stops with 143 and removes the private folder",
+          rc == 143 and leftovers(ttmp) == [] and not (sandbox / "out11t").exists(), (rc, leftovers(ttmp)))
 
     # 11b. owner-only permissions, and the sweep of stale private folders (ZS-P3)
     stmp = sandbox / "stmp"; stmp.mkdir()

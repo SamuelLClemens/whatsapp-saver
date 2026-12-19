@@ -178,6 +178,7 @@ export function render(root) {
       T.helper_it_makes_no_network,
       T.helper_it_never_overwrites_a,
       T.helper_it_prints_counts_only,
+      T.helper_it_keeps_a_temporary,
       T.helper_it_cannot_open_a,
       T.helper_step_2_sends_only,
       OTHERS_NOTE,

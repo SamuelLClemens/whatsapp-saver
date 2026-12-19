@@ -11,7 +11,7 @@ body {
 .banner { background: var(--banner-bg); color: var(--banner-text); padding: var(--sp-3) var(--sp-4); font-size: var(--fs-s); text-align: center; }
 .update { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; justify-content: center; padding: var(--sp-3) var(--sp-4); background: var(--surface); border-bottom: 1px solid var(--line); }
 .update[hidden] { display: none; }
-.top { padding: var(--sp-4); max-width: var(--measure); width: 100%; margin: 0 auto; }
+.update [hidden] { display: none; }.top { padding: var(--sp-4); max-width: var(--measure); width: 100%; margin: 0 auto; }
 .brand, main p > a { display: inline-flex; align-items: center; min-height: var(--tap); }
 .brand { font-weight: 700; color: var(--text); text-decoration: none; font-size: var(--fs-m); }
 /* At least one window tall: the footer starts below the window, so it does not jump when a short screen changes. */
