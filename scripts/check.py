@@ -563,11 +563,83 @@ def check_strings():
                     errs.append(f"{rel(f)}:{n}: literal text {m.group('s')[:40]!r}: move it to site/js/strings.js")
     return errs
 
+# Colour contrast (WCAG 2.2): text pairs need 4.5:1, the border token (fields and containers) needs 3:1
+# against the page and the card surface, in light and in dark. Read from site/css/tokens.css.
+CONTRAST_PAIRS = [("text", "bg", 4.5), ("text", "surface", 4.5), ("muted", "bg", 4.5), ("muted", "surface", 4.5),
+                  ("accent", "bg", 4.5), ("accent-text", "accent", 4.5), ("banner-text", "banner-bg", 4.5),
+                  ("error", "error-bg", 4.5), ("ok", "ok-bg", 4.5), ("focus", "bg", 3.0),
+                  ("border", "bg", 3.0), ("border", "surface", 3.0)]
+
+def _lum(hexcolor):
+    h = hexcolor.lstrip("#")
+    c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    c = [v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4 for v in c]
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
+def contrast_ratio(a, b):
+    hi, lo = sorted([_lum(a), _lum(b)], reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+def _token_blocks(css):
+    """Return (light, dark) token dicts: the first :root block, and the one inside prefers-color-scheme: dark."""
+    tok = re.compile(r"--([a-z-]+)\s*:\s*(#[0-9a-fA-F]{6})\b")
+    dark_at = css.find("prefers-color-scheme: dark")
+    light = dict(tok.findall(css[:dark_at] if dark_at >= 0 else css))
+    dark = dict(light)
+    if dark_at >= 0:
+        dark.update(dict(tok.findall(css[dark_at:])))
+    return light, dark
+
+def check_contrast():
+    f = SITE / "css" / "tokens.css"
+    if not f.exists():
+        return []
+    light, dark = _token_blocks(f.read_text())
+    errs = []
+    for mode, t in (("light", light), ("dark", dark)):
+        for fg, bg, need in CONTRAST_PAIRS:
+            if fg not in t or bg not in t:
+                errs.append(f"tokens.css {mode}: --{fg} or --{bg} is missing")
+                continue
+            r = contrast_ratio(t[fg], t[bg])
+            if r < need:
+                errs.append(f"tokens.css {mode}: --{fg} on --{bg} is {r:.2f}:1, needs {need}:1")
+    return errs
+
+# Release rule: a changed shipped file needs a new release (the manifest version) against the PR base.
+# A no-op on a push to main, in a checkout with no origin/main, or when no shipped file changed.
+def release_errors(changed, base_version, now_version):
+    shipped = [c for c in changed if c.startswith("site/") and c != "site/asset-manifest.json"]
+    if shipped and base_version == now_version:
+        return [f"{len(shipped)} shipped file(s) changed against the base but the release is unchanged "
+                f"(first: {shipped[0]}); run python3 scripts/build-manifest.py"]
+    return []
+
+def _git(*args):
+    r = subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else None
+
+def check_release():
+    if os.environ.get("GITHUB_EVENT_NAME") == "push" or not MANIFEST.exists():
+        return []
+    base = _git("merge-base", "HEAD", "origin/main")
+    if not base:
+        return []   # no origin/main here (a fresh clone, an archive): nothing to compare
+    base = base.strip()
+    changed = (_git("diff", "--name-only", base, "--", "site") or "").split()
+    old = _git("show", f"{base}:site/asset-manifest.json")
+    try:
+        base_version = json.loads(old).get("version") if old else None
+    except ValueError:
+        base_version = None
+    return release_errors(changed, base_version, json.loads(MANIFEST.read_text()).get("version"))
+
 CHECKS = [("parse", check_parse), ("size", check_size), ("bytes", check_bytes),
           ("manifest", check_manifest), ("network", check_network), ("dashes", check_dashes),
           ("vendor", check_vendor), ("shell", check_shell), ("helper", check_helper), ("data", check_data),
           ("note", check_note), ("secrets", check_secrets),
-          ("parse-extra", check_parse_extra), ("lint", check_lint), ("claims", check_claims), ("strings", check_strings)]
+          ("parse-extra", check_parse_extra), ("lint", check_lint), ("claims", check_claims), ("strings", check_strings),
+          ("contrast", check_contrast), ("release", check_release)]
 
 def main():
     failed = 0

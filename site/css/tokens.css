@@ -6,6 +6,7 @@
   --text: #1c1f1e;
   --muted: #55605d;
   --line: #d9ddd9;
+  --border: #858c89; /* edges of fields and containers: 3:1 or more on --bg and --surface (checked by scripts/check.py) */
   --accent: #0f766e;
   --accent-text: #ffffff;
   --banner-bg: #fff3c4;
@@ -44,6 +45,7 @@
     --text: #eef2f0;
     --muted: #a9b5b1;
     --line: #333d3b;
+    --border: #6b7774;
     --accent: #4fd1c5;
     --accent-text: #06201d;
     --banner-bg: #4a3b00;
