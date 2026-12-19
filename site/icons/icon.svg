@@ -1,1 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#0f766e"/><path d="M64 28v50M44 60l20 20 20-20" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/><path d="M34 98h60" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">
+  <!-- ZS-D3 browser-tab icon, drawn on a 16 pixel grid: the photo tile large, the phone reduced to its edge. -->
+  <clipPath id="c"><rect width="16" height="16" rx="3.5"/></clipPath>
+  <g clip-path="url(#c)">
+    <rect width="16" height="16" fill="#0b4f4a"/>
+    <rect x="2" y="12" width="12" height="2" rx="1" fill="#f6f0e4"/>
+    <rect x="3" y="1.5" width="10" height="9.5" rx="1.5" fill="#f2a477"/>
+    <path d="M4.5 11L8 6.5L11.5 11Z" fill="#0b4f4a"/>
+  </g>
+</svg>

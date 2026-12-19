@@ -276,7 +276,8 @@ def check_vendor():
     """Self-hosted third-party code must match the SHA-256 list recorded next to it (and in docs/PLAN.md)."""
     import hashlib
     errs = []
-    for sums in sorted((SITE / "js" / "vendor").glob("*/SHA256SUMS")):
+    # ZS-D3: the self-hosted display font (site/css/fonts/, OFL) is pinned the same way
+    for sums in sorted(list((SITE / "js" / "vendor").glob("*/SHA256SUMS")) + list((SITE / "css").glob("fonts/SHA256SUMS"))):
         base = sums.parent
         listed = {}
         for line in sums.read_text().splitlines():
@@ -335,7 +336,10 @@ def check_helper():
 DATA_SUFFIX = {".sqlite", ".db", ".plist", ".mdbackup", ".crypt14", ".crypt15", ".vcf", ".zip",
                ".jpg", ".jpeg", ".png", ".heic", ".gif", ".webp", ".mp4", ".mov", ".3gp",
                ".opus", ".m4a", ".mp3", ".aac", ".ogg", ".pdf"}
-DATA_ALLOWED = {"site/helper/zimsaved-helper.zip"}   # built from helper/ and checked by the helper guard
+DATA_ALLOWED = {"site/helper/zimsaved-helper.zip",   # built from helper/ and checked by the helper guard
+                # ZS-D3: app icons drawn by hand (tools/icons/*.svg) and rendered by tools/icons/render.py, no backup data
+                "site/icons/icon-192.png", "site/icons/icon-512.png", "site/icons/icon-maskable-512.png",
+                "site/icons/apple-touch-icon.png"}
 HASHED_NAME = re.compile(r"^[0-9a-f]{40}$")                # how a backup names its files (SHA-1)
 
 def check_data():
@@ -568,7 +572,8 @@ def check_strings():
 CONTRAST_PAIRS = [("text", "bg", 4.5), ("text", "surface", 4.5), ("muted", "bg", 4.5), ("muted", "surface", 4.5),
                   ("accent", "bg", 4.5), ("accent-text", "accent", 4.5), ("banner-text", "banner-bg", 4.5),
                   ("error", "error-bg", 4.5), ("ok", "ok-bg", 4.5), ("focus", "bg", 3.0),
-                  ("border", "bg", 3.0), ("border", "surface", 3.0)]
+                  ("border", "bg", 3.0), ("border", "surface", 3.0),
+                  ("warm", "bg", 3.0), ("warm", "surface", 3.0)]   # ZS-D3: the warm accent draws marks, never text
 
 def _lum(hexcolor):
     h = hexcolor.lstrip("#")

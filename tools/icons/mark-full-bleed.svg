@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- ZS-D3 mark, square and opaque: the maskable icon and the apple-touch-icon (the system rounds the corners).
+       The drawing is scaled into the central safe zone. -->
+  <rect width="128" height="128" fill="#0b4f4a"/>
+  <g transform="translate(64 64) scale(0.74) translate(-64 -61.5)">
+      <rect x="31" y="46" width="66" height="72" rx="14" fill="none" stroke="#f6f0e4" stroke-width="9"/>
+      <path d="M56 106H72" stroke="#f6f0e4" stroke-width="6" stroke-linecap="round"/>
+      <g transform="rotate(-8 64 40)">
+        <rect x="39" y="9" width="50" height="58" rx="9" fill="#f2a477" stroke="#0b4f4a" stroke-width="7"/>
+        <circle cx="54" cy="27" r="5.5" fill="#0b4f4a"/>
+        <path d="M44.5 60L60 40L68.5 50L74 44.5L83.5 60Z" fill="#0b4f4a"/>
+      </g>
+  </g>
+</svg>

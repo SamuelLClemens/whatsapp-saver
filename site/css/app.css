@@ -1,3 +1,6 @@
+/* ZS-D3: the display face for h1 and h2, self-hosted (Frank Ruhl Libre, SIL Open Font License: fonts/OFL.txt,
+   pinned in fonts/SHA256SUMS). "optional": if it is not ready at once the page keeps the fallback, so nothing moves. */
+@font-face { font-family: "Frank Ruhl Libre"; src: url("fonts/frank-ruhl-libre-latin-var.woff2") format("woff2"); font-weight: 300 900; font-display: optional; }
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -8,15 +11,27 @@ body {
 }
 .skip { position: absolute; left: var(--sp-2); top: -4rem; background: var(--surface); padding: var(--sp-3) var(--sp-4); border-radius: var(--radius); }
 .skip:focus { top: var(--sp-2); }
-.banner { background: var(--banner-bg); color: var(--banner-text); padding: var(--sp-3) var(--sp-4); font-size: var(--fs-s); text-align: center; }
+.banner { background: var(--banner-bg); color: var(--banner-text); padding: var(--sp-2) var(--sp-4); font-size: var(--fs-xs); line-height: 1.4; text-align: center; }
 .update { display: flex; flex-wrap: wrap; gap: var(--sp-3); align-items: center; justify-content: center; padding: var(--sp-3) var(--sp-4); background: var(--surface); border-bottom: 1px solid var(--line); }
 .update[hidden] { display: none; }
-.update [hidden] { display: none; }.top { padding: var(--sp-4); max-width: var(--measure); width: 100%; margin: 0 auto; }
+.update [hidden] { display: none; }.top { padding: var(--sp-4); max-width: var(--wide); width: 100%; margin: 0 auto; }
 .brand, main p > a { display: inline-flex; align-items: center; min-height: var(--tap); }
-.brand { font-weight: 700; color: var(--text); text-decoration: none; font-size: var(--fs-m); }
+.brand { color: var(--text); text-decoration: none; }
+.brand svg { display: block; width: auto; height: 1.75rem; }
+.wm { fill: none; stroke: currentColor; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.wm-dot { fill: var(--warm); }
+.brand { gap: var(--sp-2); }
+.brand .lm { height: 2rem; }
+.lm-bg { fill: var(--mark-bg); }
+.lm-ink { fill: none; stroke: var(--mark-ink); stroke-width: 9; stroke-linecap: round; }
+.lm-tile { fill: var(--mark-tile); stroke: var(--mark-bg); stroke-width: 7; }
+.lm-cut { fill: var(--mark-bg); }
 /* At least one window tall: the footer starts below the window, so it does not jump when a short screen changes. */
-main { flex: 1 0 auto; min-height: 100vh; min-height: 100svh; width: 100%; max-width: var(--measure); margin: 0 auto; padding: var(--sp-4) var(--sp-4) var(--sp-6); overflow-wrap: anywhere; }
+/* main keeps the full width on every screen and centres its column with padding, so its box never moves when the
+   screen changes (Home is wider): no layout shift. The header is always the wide width for the same reason. */
+main { flex: 1 0 auto; min-height: 100vh; min-height: 100svh; width: 100%; margin: 0 auto; padding: var(--sp-4) max(var(--sp-4), calc((100% - var(--measure)) / 2 + var(--sp-4))) var(--sp-6); overflow-wrap: anywhere; }
 main:focus { outline: none; }
+h1, h2 { font-family: var(--font-display); font-weight: 560; letter-spacing: -0.005em; }
 h1 { font-size: var(--fs-xl); line-height: 1.2; margin: 0 0 var(--sp-4); }
 h2 { font-size: var(--fs-l); line-height: 1.25; margin: var(--sp-5) 0 var(--sp-3); }
 p, ul { margin: 0 0 var(--sp-4); }
@@ -142,3 +157,43 @@ h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 .free p { margin: var(--sp-3) 0; }
 .free-go .btn { margin-top: var(--sp-2); }
 @media (min-width: 40rem) { .actions > .btn:only-child { flex: 0 1 auto; max-width: 100%; } } /* a lone button keeps its words on one line */
+
+/* ZS-D3 Home: one split hero (promise and picture), then plain rows. The page is wider than the reading column. */
+body:has(.home-hero) main { padding-left: max(var(--sp-4), calc((100% - var(--wide)) / 2 + var(--sp-4))); padding-right: max(var(--sp-4), calc((100% - var(--wide)) / 2 + var(--sp-4))); }
+body:has(.home-hero) .foot { max-width: var(--wide); }
+.home-hero { display: grid; gap: var(--sp-5); padding: 0 0 var(--sp-6); }
+.home-intro::before { content: ""; display: block; width: 2.5rem; height: 4px; border-radius: 2px; background: var(--warm); margin-bottom: var(--sp-3); }
+.home-hero h1 { font-size: var(--fs-hero); line-height: 1.15; }
+.home-hero .summary { font-weight: 400; border-left: 3px solid var(--warm); padding-left: var(--sp-3); }
+.home-hero .actions { margin: var(--sp-5) 0 var(--sp-2); }
+.alt-route { margin: 0; }
+.pic-card { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-l); padding: var(--sp-5); box-shadow: var(--shadow); }
+.pic-card::before { content: ""; position: absolute; inset: var(--sp-2); border: 1px solid var(--line); border-radius: var(--radius); pointer-events: none; }
+.pic { position: relative; display: block; width: 100%; height: auto; aspect-ratio: 484 / 394; }
+.pic .f-root { fill: var(--warm); }
+.pic .f-chat { fill: var(--tile-teal); stroke: var(--accent); stroke-width: 2; }
+.pic .bar { fill: var(--muted); }
+.pic .bar-s { fill: var(--border); }
+.pic .conn { fill: none; stroke: var(--border); stroke-width: 2; stroke-linecap: round; }
+.pic .t-warm, .pic .t-teal, .pic .t-plain { stroke: var(--border); stroke-width: 1.5; }
+.pic .t-warm { fill: var(--tile-warm); }
+.pic .t-teal { fill: var(--tile-teal); }
+.pic .t-plain { fill: var(--tile-plain); }
+.pic .g-warm { fill: var(--warm); }
+.pic .g-teal { fill: var(--accent); }
+.pic .g-plain { fill: var(--muted); }
+.home-row { display: grid; gap: var(--sp-3); border-top: 1px solid var(--line); padding: var(--sp-5) 0; }
+.home-row h2 { margin: 0; }
+.home-row-text > :last-child { margin-bottom: 0; }
+.limits { list-style: none; padding: 0; }
+.limits li { position: relative; margin: 0; padding: var(--sp-2) 0 var(--sp-2) var(--sp-5); border-bottom: 1px solid var(--line); }
+.limits li::before { content: ""; position: absolute; left: 0; top: 1.15em; width: 0.5rem; height: 0.5rem; border-radius: 50%; background: var(--warm); }
+.limits li:first-child { padding-top: 0; }
+.limits li:first-child::before { top: 0.65em; }
+@media (min-width: 64rem) {
+  .home-intro::before { margin-bottom: var(--sp-4); }
+  .home-hero { grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr); gap: 3.5rem; align-items: center; padding: var(--sp-6) 0 4rem; }
+  .home-hero h1 { font-size: var(--fs-hero-wide); line-height: 1.1; }
+  .home-hero .actions > .btn { flex: 0 1 auto; }
+  .home-row { grid-template-columns: 19rem minmax(0, 1fr); gap: var(--sp-6); padding: var(--sp-6) 0; }
+}

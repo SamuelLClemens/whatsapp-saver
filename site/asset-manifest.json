@@ -1,10 +1,13 @@
 {
- "version": "c7e47863cb",
+ "version": "70ce6414e3",
  "files": {
-  "index.html": "515c4589b459",
+  "index.html": "af24ffc7f40f",
   "sw.js": "778ad66c541c",
-  "css/app.css": "cabefb42a369",
-  "css/tokens.css": "0af9abb243a8",
+  "css/app.css": "5d6c22fc968f",
+  "css/fonts/OFL.txt": "4e9720b2544d",
+  "css/fonts/SHA256SUMS": "dbd0aee58947",
+  "css/fonts/frank-ruhl-libre-latin-var.woff2": "b8081e5e9acd",
+  "css/tokens.css": "3cf3e2567c4f",
   "js/app.js": "45227f13bb93",
   "js/backup/bplist.js": "e26f38ed83de",
   "js/backup/chat-media.js": "db99d35d4e81",
@@ -14,6 +17,7 @@
   "js/backup/sqlite-read.js": "ec1d6113d08f",
   "js/backup/sqlite-wal.js": "dfdcd535be93",
   "js/lib/dom.js": "43a3fcc2e703",
+  "js/lib/folder-picture.js": "4379ffc10cf1",
   "js/lib/icons.js": "04677d2950b5",
   "js/lib/ics.js": "10a475b8fd17",
   "js/lib/report.js": "c1a43452bdce",
@@ -25,12 +29,16 @@
   "js/screens/free.js": "cae33d3d6708",
   "js/screens/guide.js": "69ab3fe74213",
   "js/screens/helper.js": "584bf00053f6",
-  "js/screens/home.js": "fe647037a4b3",
+  "js/screens/home.js": "05cc2975e473",
   "js/screens/notfound.js": "ee5014905286",
   "js/screens/pick.js": "6be892c71148",
   "js/screens/progress.js": "74080dcbab0f",
-  "js/strings.js": "0e72b1762700",
-  "manifest.webmanifest": "98d6a240c6a3",
-  "icons/icon.svg": "050eebbdfd7a"
+  "js/strings.js": "566717073bf6",
+  "manifest.webmanifest": "57ad77ab3371",
+  "icons/apple-touch-icon.png": "ef708aa7c93f",
+  "icons/icon-192.png": "af6748d5e2dd",
+  "icons/icon-512.png": "678be5cab467",
+  "icons/icon-maskable-512.png": "cc3abba59064",
+  "icons/icon.svg": "c878c644caca"
  }
 }
