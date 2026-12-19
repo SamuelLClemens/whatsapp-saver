@@ -50,6 +50,7 @@ Node is at `~/.local/bin/node`, not on PATH.
 - Never put real backup data (names, numbers, chat titles, files) in fixtures, logs, screenshots or commits. Probe scripts print counts and sizes only.
 - The tool only reads the backup; it never changes anything in it.
 - 2026-12-19: edges of fields and containers use `--border` (3:1 or more), never `--line` (decoration only); the contrast guard reads `site/css/tokens.css`. The release guard compares `site/` to `origin/main`: after any shipped change run `python3 scripts/build-manifest.py`.
+- 2026-12-19: Invite-only tool that holds chat data: before any wider access run /security-review, check one user cannot see another's saved items, and keep chat content out of logs, URLs and analytics. Source: one video (tool radar, global rules section 11), ESTIMATED; vet any plugin before install and ask the owner first.
 
 ## 8. Needs the owner
 - Real proof: the owner runs it on their own backup; report counts and sizes, never content.
