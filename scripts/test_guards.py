@@ -184,4 +184,26 @@ with tempfile.TemporaryDirectory() as td:
     claims_tree(root, f"el('p', 'press {TRIG} now');\n", "")
     expect("claims: an empty ledger fails", any("no claim rows" in e for e in claims_errs(root)))
 
+# Contrast guard and release guard (slice ZS-D2)
+GOOD_TOKENS = """:root { --bg: #fafaf7; --surface: #ffffff; --text: #1c1f1e; --muted: #55605d; --accent: #0f766e; --accent-text: #ffffff;
+  --banner-bg: #fff3c4; --banner-text: #4a3b00; --focus: #0b5bd3; --error: #9b1c1c; --error-bg: #fdecec; --ok: #166534; --ok-bg: #e8f5ec; --border: #858c89; }
+@media (prefers-color-scheme: dark) { :root { --bg: #121615; --surface: #1b2120; --text: #eef2f0; --muted: #a9b5b1; --accent: #4fd1c5;
+  --accent-text: #06201d; --banner-bg: #4a3b00; --banner-text: #ffefb0; --focus: #8ab4ff; --error: #ffb4ab; --error-bg: #3b1614; --ok: #86efac; --ok-bg: #13301d; --border: #6b7774; } }
+"""
+with tempfile.TemporaryDirectory() as td:
+    root = Path(td); (root / "site" / "css").mkdir(parents=True)
+    tf = root / "site" / "css" / "tokens.css"
+    tf.write_text(GOOD_TOKENS)
+    expect("contrast: good tokens pass", run(check.check_contrast, root) == [])
+    tf.write_text(GOOD_TOKENS.replace("--border: #858c89", "--border: #d9ddd9"))
+    expect("contrast: a pale light border fails", any("light" in e and "--border" in e for e in run(check.check_contrast, root)))
+    tf.write_text(GOOD_TOKENS.replace("--border: #6b7774", "--border: #333d3b"))
+    expect("contrast: a dark border at 1.4:1 fails", any("dark" in e and "--border" in e for e in run(check.check_contrast, root)))
+    tf.write_text(GOOD_TOKENS.replace("--muted: #a9b5b1", "--muted: #444444"))
+    expect("contrast: low dark muted text fails", any("dark" in e and "--muted" in e for e in run(check.check_contrast, root)))
+expect("release: a shipped change with the same version fails", len(check.release_errors(["site/css/app.css"], "a", "a")) == 1)
+expect("release: a shipped change with a new version passes", check.release_errors(["site/css/app.css"], "a", "b") == [])
+expect("release: a doc-only change passes", check.release_errors(["docs/PLAN.md"], "a", "a") == [])
+expect("release: only the manifest changing passes", check.release_errors(["site/asset-manifest.json"], "a", "a") == [])
+
 sys.exit(1 if failures else 0)

@@ -173,7 +173,7 @@ One slice per session, branch and PR, local guards first, one push (global `CLAU
 | 10 | ZS-XBROWSER | Held | WebKit and Firefox, Lighthouse in CI | Needs owner yes on a CI-only tool (8.6) |
 | Owner | ZS-REAL, ZS-DEPLOY, ZS-NOTICES, ZS-DEL2, ZS-O-WHO | Waiting | Real run, hosting, wording, maker | `docs/HANDOFF.md` open decisions |
 
-Guards before any push: `python3 scripts/check.py` (16 guards), `tools/flow-test/run-flow1.py`, `tools/flow-test/run-chrome.py`, accessibility run (228). Local first; CI minutes cost money on a private repo.
+Guards before any push: `python3 scripts/check.py` (18 guards), `tools/flow-test/run-flow1.py`, `tools/flow-test/run-chrome.py`, accessibility run (228). Local first; CI minutes cost money on a private repo.
 
 Ceiling without the owner: about 7 on C4, C6, C7, C9, C14, C16; 9 on C13; a 9 everywhere is not reachable without ZS-REAL, ZS-DEPLOY and ZS-NOTICES (`docs/PLAN.md`, ESTIMATED).
 
