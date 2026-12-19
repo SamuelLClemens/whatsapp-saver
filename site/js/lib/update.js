@@ -1,6 +1,7 @@
 // Update delivery: check when the page becomes visible again. Never reloads by itself:
 // when a newer copy is ready it calls onReady(apply) and the person chooses. While isBusy() is true
 // (typed text, a backup open, a copy running) nothing is applied or reloaded: onBusy() is called instead.
+// When a new copy could not finish installing (a file failed to download), onFailed() is called; the running copy stays.
 const MANIFEST_URL = "asset-manifest.json";
 
 async function manifestVersion() {
@@ -24,7 +25,7 @@ export async function currentVersion() {
   }
 }
 
-export function initUpdates({ onReady, isBusy = () => false, onBusy = () => {} }) {
+export function initUpdates({ onReady, isBusy = () => false, onBusy = () => {}, onFailed = () => {} }) {
   if (!("serviceWorker" in navigator)) return;
   const sw = navigator.serviceWorker;
   let reloading = false;
@@ -51,8 +52,11 @@ export function initUpdates({ onReady, isBusy = () => false, onBusy = () => {} }
       reg.addEventListener("updatefound", () => {
         const w = reg.installing;
         if (!w) return;
+        let installed = false;
         w.addEventListener("statechange", () => {
-          if (w.state === "installed" && sw.controller) offer(w);
+          if (w.state === "installed") { installed = true; if (sw.controller) offer(w); }
+          // Redundant before it was ever installed: the install failed. The running copy carries on.
+          else if (w.state === "redundant" && !installed && sw.controller) onFailed();
         });
       });
     } catch (err) {
