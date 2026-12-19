@@ -308,6 +308,17 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
   cache prefix `zimsaved-`. Folders and caches of earlier versions still work (`docs/naming.md`).
 - Notice texts for the owner to read: `reports/week-2026-12-08/legal-interview/zs-notice-texts-plain.md`.
 
+### ZS-D3 Brand and Home (2026-12-19)
+- Goal: an own mark (a photo lifted out of a phone), a drawn wordmark, one warm accent beside the teal, PNG and
+  maskable icons, and Home as one split hero with a picture of the sorted folder.
+- Icons: drawn by hand in `tools/icons/mark.svg`, `tools/icons/mark-full-bleed.svg` and `site/icons/icon.svg`
+  (16 pixel grid); the PNGs are rendered from them by `python3 tools/icons/render.py` (headless Chrome).
+- Display font (self-hosted, `site/css/fonts/`, pinned in `SHA256SUMS`): Frank Ruhl Libre 6.004, variable,
+  Latin subset, woff2, 44,332 bytes, SIL Open Font License 1.1 (`OFL.txt`). Upstream
+  github.com/fontef/frankruhllibre, the Fontsource build. SHA-256
+  `b8081e5e9acd530df59ef062f9274e201569b94c9bfa6881950f3eb259d7b375`. `font-display: optional`, so a slow
+  font never moves the page.
+
 ## Backlog (an entry leaves only when shipped or dropped by the owner in words)
 - Audit loop 2026-12-09: score, plan to raise every category and ideas harvested from sessions are in
   `docs/AUDIT-2026-12-09.md` and `docs/IDEAS.md` (I1 to I18). Slice ids there start with `ZS-`.

@@ -146,6 +146,7 @@ export const T = Object.freeze({
   home_how_a_backup_is: "How a backup is laid out was learned from the open-source project ",
   home_whatsapp_chat_exporter: "WhatsApp-Chat-Exporter",
   home_mit_licence_none_of: " (MIT licence). None of its code is used here.",
+  home_picture_label: "Picture: one folder holding a folder for each chat, with the photos, videos, voice notes and documents grouped by date inside.",
   pick_this_folder_holds_more: "This folder holds more than one backup. Choose one of the folders inside it.",
   pick_this_folder_is_not: "This folder is not an iPhone backup.",
   pick_that_password_did_not: "That password did not work. Type it again. It is the password you chose for the backup in Finder, not the passcode of your iPhone.",

@@ -1,14 +1,22 @@
 /* All colour, type, spacing and radius values live here. No other file hard-codes them. */
 :root {
   color-scheme: light dark;
-  --bg: #fafaf7;
-  --surface: #ffffff;
-  --text: #1c1f1e;
-  --muted: #55605d;
-  --line: #d9ddd9;
-  --border: #858c89; /* edges of fields and containers: 3:1 or more on --bg and --surface (checked by scripts/check.py) */
+  --bg: #f6f0e4; /* ZS-D3: warm paper */
+  --surface: #fffaf0;
+  --text: #2a2118;
+  --muted: #5f5445;
+  --line: #ddd0ba;
+  --border: #8a7c68; /* edges of fields and containers: 3:1 or more on --bg and --surface (checked by scripts/check.py) */
   --accent: #0f766e;
   --accent-text: #ffffff;
+  --mark-bg: #0b4f4a; /* ZS-D3: the app icon's own colours, the same in light and dark (the icon files do not change) */
+  --mark-ink: #f6f0e4;
+  --mark-tile: #f2a477;
+  --warm: #c4572b; /* ZS-D3: the one warm accent, for drawings and small marks only, never for text or buttons (3:1, checked) */
+  --tile-warm: #f5dccb;
+  --tile-teal: #d3ece8;
+  --tile-plain: #ece3d2;
+  --shadow: 0 1px 2px rgb(60 40 20 / 0.08), 0 14px 34px -10px rgb(60 40 20 / 0.22);
   --banner-bg: #fff3c4;
   --banner-text: #4a3b00;
   --focus: #0b5bd3;
@@ -18,10 +26,14 @@
   --ok-bg: #e8f5ec;
 
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Frank Ruhl Libre", Georgia, "Times New Roman", serif; /* h1 and h2 only (css/fonts/) */
+  --fs-xs: 0.8125rem;
   --fs-s: 0.9375rem;
   --fs-m: 1.125rem;
   --fs-l: 1.5rem;
   --fs-xl: 2rem;
+  --fs-hero: 1.875rem; /* the Home heading: phone, then wide screen */
+  --fs-hero-wide: 3.25rem;
   --lh: 1.55;
 
   --sp-1: 0.25rem;
@@ -31,8 +43,10 @@
   --sp-5: 1.5rem;
   --sp-6: 2.5rem;
   --radius: 0.75rem;
+  --radius-l: 1rem;
   --tap: 3rem;
   --measure: 40rem;
+  --wide: 76rem; /* ZS-D3: Home only, the split hero */
 }
 /* ZS-DONE1: a wider column on a desktop screen; paragraphs keep a readable line length (app.css). */
 @media (min-width: 64rem) {
@@ -40,14 +54,19 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #121615;
-    --surface: #1b2120;
-    --text: #eef2f0;
-    --muted: #a9b5b1;
-    --line: #333d3b;
-    --border: #6b7774;
+    --bg: #1a1613;
+    --surface: #241e19;
+    --text: #f3ece0;
+    --muted: #b9ac9b;
+    --line: #3b322a;
+    --border: #857867;
     --accent: #4fd1c5;
     --accent-text: #06201d;
+    --warm: #e8946a;
+    --tile-warm: #4a3226;
+    --tile-teal: #1f3f3b;
+    --tile-plain: #332b23;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 36px -10px rgb(0 0 0 / 0.6);
     --banner-bg: #4a3b00;
     --banner-text: #ffefb0;
     --focus: #8ab4ff;
