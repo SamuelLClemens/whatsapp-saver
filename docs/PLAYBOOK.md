@@ -65,6 +65,7 @@ Node is at `~/.local/bin/node`, not on PATH.
   - 2026-12-05 D11: the name people see is Zimsaved.
   - D9: by invite only, not a public app.
   - D8: free to build and to use; any cost needs a new owner decision.
+  - 2026-12-22: old score and audit files live in the owner's private folder `reports/old-score-files-2026-12-22/zimsaved/`, not in this repository. A document that names one means that copy. Never commit a new score or audit report here.
 - Open threads: none recorded yet.
 
 ## 10. End of session
