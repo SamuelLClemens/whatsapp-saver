@@ -39,3 +39,19 @@ audit category is in `docs/AUDIT-2026-12-09.md`.
 | I30 | An older text does not yet match the safety words of ZS-SAFE1: the Mac helper script tells a person with a locked backup only to untick "Encrypt local backup" (`helper/save-media.sh`), without naming the browser tool or the way back. (The guide sentence "Leaving the box empty is fine" was fixed in ZS-SAFE1.) | ZS-SAFE1, 2026-12-17 | Not planned yet; small, no owner needed |
 | I31 | One layout shift of 0.267 on Choose at 375 px, within half a second of a click (the browser's own measure: 0), in 1 of 7 runs of `run-flow1.py` at a load average near 11.8; the moved element had already left the page. The rerun under the lock: 0 in 3 of 3. Watch whether CI ever shows it | ZS-SAFE1, 2026-12-18 | Not planned; watch only |
 - Owner request, 2026-12-19: Invite-only tool that holds chat data: before any wider access run /security-review, check one user cannot see another's saved items, and keep chat content out of logs, URLs and analytics. Source: one video (tool radar, global rules section 11), ESTIMATED; vet any plugin before install and ask the owner first.
+
+## Suggestions saved 2026-12-22 (not decisions)
+
+From a tool and idea review. None is planned. What other apps do, and what each tool sends over the network, is
+ESTIMATED. Nothing was installed. Check licence and fit again before using a tool.
+
+- Offline browse page by chat and month (warn that it is unencrypted).
+- "On this day" photos.
+- Year scrubber for photos.
+- Choose chats before copying.
+- Size by chat: bars showing which chats are biggest.
+- Choose a date range.
+- Tools: ExifReader (MPL-2.0, date taken), ogg-opus-decoder (voice notes, may need a security rule change, licence per package file), PhotoSwipe (MIT, swipe viewer).
+- A plain "What leaves your device" table.
+- A "Report a wrong fact" button (to a dedicated address, never a personal one).
+- A "New since your last visit" line, stored only on the device.
