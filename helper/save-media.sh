@@ -159,7 +159,7 @@ main() {
     fi
   fi
   if [[ ${plist//[[:space:]]/} == *'<key>IsEncrypted</key><true/>'* ]]; then
-    fail 4 'This version cannot open an encrypted backup. The browser tool on the Zimsaved page can open one with its password, so you can use that and leave the box ticked. To make an unencrypted backup for this helper instead: connect the iPhone, open Finder, select the iPhone, untick "Encrypt local backup" (Finder asks for the password), then choose Back Up Now and run this again. Turn the box on again afterwards. '"$TERM_OFF"
+    fail 4 'This version cannot open an encrypted backup. The browser tool on the Zimsaved page can open one with its password, so you can use that and leave the box ticked. To make an unencrypted backup for this helper instead: connect the iPhone, open Finder, select the iPhone, untick "Encrypt local backup" (Finder asks for the password), then choose Back Up Now and run this again. Turn the box on again afterwards. When you have finished: put the settings back. '"$TERM_OFF"
   fi
 
   # ---- stage the chat database in a private folder ------------------------------------------
