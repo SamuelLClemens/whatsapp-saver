@@ -74,9 +74,14 @@ def parse_js(f):
     """One JS file: return an error message, or None when it parses. node --check, else jsc."""
     node = shutil.which("node")
     if node:
-        r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
+        # I29: `node --check FILE.js` returns 0 for a broken ES module, so the text is piped in with the
+        # type named. The service worker is a classic script; everything else here is a module.
+        kind = "commonjs" if f.name == "sw.js" else "module"
+        r = subprocess.run([node, f"--input-type={kind}", "--check", "-"], input=f.read_bytes(),
+                           capture_output=True)
         if r.returncode != 0:
-            return ((r.stderr or "").strip().splitlines()[-1:] or [""])[0]
+            lines = (r.stderr or b"").decode("utf-8", "replace").strip().splitlines()
+            return ([l for l in lines if "SyntaxError" in l] or lines[-1:] or [""])[0]
         return None
     if os.path.exists(JSC):
         # jsc compiles before running; a SyntaxError means it did not parse. Runtime errors

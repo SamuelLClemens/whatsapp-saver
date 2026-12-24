@@ -120,7 +120,7 @@ Ranked by user impact then effort, newest evidence first. Status as of `docs/HAN
 | 11 | Choose lacks chat, date, preview; no "show password" | Open, large | `docs/AUDIT-2026-12-17.md` |
 | 12 | Translations: about 38 sentence pieces, no right-to-left layout | Open, ZS-I18N-B | `docs/AUDIT-2026-12-17.md` C8 |
 | 13 | No page description for search; low | Open | `docs/AUDIT-2026-12-17.md` |
-| 14 | `helper/save-media.sh` does not match the new safety words (I30) | Open | `docs/HANDOFF.md` |
+| 14 | `helper/save-media.sh` does not match the new safety words (I30) | Fixed 2026-12-24 | `docs/HANDOFF.md` |
 | 15 | Watch: layout shift 0.267 on Choose at 375 in 1 of 7 loaded runs, 0 in rerun (I31) | Watch only | `docs/HANDOFF.md` |
 
 Closed (do not repeat): footer and page jumps 0.197, 0.204, 0.301 (ZS-FLOW1, worst 0.021); scroll kept on Back; titles identical on every screen (15 titles now); Back during a save stopped it silently; "No chat media found" for any read error; selector `app_input_textarea` in `strings.js`; no word that saved copies have no password; helper never said to turn settings back (ZS-SAFE1); older: contrast, names and labels, taps under 44 px, focus ring, reflow (`docs/AUDIT-2026-12-09.md`, `docs/DESIGN-AUDIT-2026-12-16.md`; held in re-measurement).
@@ -152,7 +152,7 @@ Zimsaved-specific lessons:
 - A stand-in for a real Apple tool proves the code path, not the real format (`docs/PLAN.md` ZS-SYN).
 - Honest copy beats reassurance. A hedge makes a claim honest, it does not prove it (`docs/HANDOFF.md`).
 - Plain-words rule for the non-technical owner and user: one small step per message, an exact link, a what-goes-where table (global `CLAUDE.md` section 10).
-- The `parse` guard misses real syntax errors in modules (I29): green guards are not a parse check.
+- The `parse` guard once missed syntax errors in modules (I29, fixed 2026-12-24): `node --check FILE.js` returns 0 for a broken module.
 - Product note: Zimsaved is a media saver, not a contact saver, and has no server, so "talks only to our own server" is not how it works; the promise is that nothing leaves the computer (`docs/AUDIT-2026-12-17.md`; related rule in `memory/device-talks-only-to-our-server.md`, index only).
 
 ## 7. Plan: ordered slices

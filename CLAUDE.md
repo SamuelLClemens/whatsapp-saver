@@ -53,7 +53,7 @@ Media comes first. Chat text is a later, smaller goal. iPhone first; Android and
   ZimPost does not link to it before that.
 - Honest copy: say what the tool cannot do (media deleted from the phone or never downloaded is
   not in a backup; view-once media is not saved). Never promise that everything is recovered.
-- Every shipped file change ships a new manifest: `python3 scripts/build-manifest.py`.
+- Every shipped file change ships a new manifest: `python3 scripts/build-manifest.py` (`site/helper/` changes the version but is not precached).
 - Update delivery: a visible version line, an update check on return to the page, a redirect
   from every past start address, and the manifest guard. An update never interrupts a running
   copy: no automatic reload while a copy is in progress.
@@ -74,7 +74,7 @@ Media comes first. Chat text is a later, smaller goal. iPhone first; Android and
   Must pass before a PR.
 - Parse-check edited JS: `jsc -m FILE` (Node is at `~/.local/bin/node`, not on the PATH; `jsc` lives at
   `/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc`). Node runs in CI.
-  `node --check` passes a broken module when the file ends in `.js` (I29): check a copy named `.mjs`.
+  `node --check FILE.js` passes a broken module: pipe it, `node --input-type=module --check - <FILE` (the `parse` guard does this).
 - Serve: the `.claude/launch.json` entry `whatsapp-saver` (port 8766).
 - Screens: headless Chrome over CDP at 1440 and 375 px, light and dark. The browser pane is
   always hidden and cannot measure layout. Headless Chrome here needs `--no-sandbox` and a

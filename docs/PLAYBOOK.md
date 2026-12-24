@@ -26,7 +26,7 @@ Node is at `~/.local/bin/node`, not on PATH.
 
 ## 4. Before any push (local, in this order)
 1. `python3 scripts/check.py` (18 guards) and `python3 scripts/lint.py` (finding count must be 0).
-2. Parse-check edited JS: `jsc -m FILE`. `node --check` passes a broken module in a `.js` file: check a copy named `.mjs`.
+2. Parse-check edited JS: `jsc -m FILE`. `node --check FILE.js` passes a broken module: use `node --input-type=module --check - <FILE`.
 3. Reader proof: a full run on the fixture backup lists every fixture file with its chat and date.
 4. Privacy proof: the network log of a full run shows only same-origin requests.
 5. Real screen at 1440 and 375 px, light and dark (headless Chrome over CDP, `--no-sandbox`, profile outside `/private/tmp`).

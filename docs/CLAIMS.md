@@ -28,6 +28,7 @@ status, shown as. Shown as: `hedge: <text>` (a sentence in the same file that te
 | K14 | helper/add-to-photos.sh | your iCloud storage (5 GB on the free tier, according to Apple) | F13 | ESTIMATED | hedge: We have not tried this with a real library yet |
 | K15 | helper/add-to-photos.sh | Open System Settings, Privacy and Security, Automation, find Terminal, and turn on Photos | F15 | ESTIMATED | hedge: We have not seen this setting on a real Mac yet |
 | K16 | site/js/screens/helper.js | If you turned on Terminal under Full Disk Access: open System Settings, Privacy and Security, Full Disk Access, and turn Terminal off again | F4 | CONFIRMED | - |
+| K17 | helper/save-media.sh | If you turned on Terminal under Full Disk Access: open System Settings, Privacy and Security, Full Disk Access, and turn Terminal off again | F4 | CONFIRMED | - |
 
 ## Privacy sentences (slice ZS-D1, 2026-12-19)
 The sentences about what the tool does with the person's data, with the code or test that proves each one. Ids start with P so the

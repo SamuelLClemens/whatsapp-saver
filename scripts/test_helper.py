@@ -290,6 +290,13 @@ def web_text(name):
     t = re.search(r"^  " + key + r": (\".*\"),$", strings, re.M)
     return json.loads(t.group(1)) if t else None
 
+def page_text(key):
+    """One sentence from site/js/strings.js, as the web page shows it."""
+    import json
+    strings = (ROOT / "site" / "js" / "strings.js").read_text(encoding="utf-8")
+    m = re.search(r"^  " + key + r": (\".*\"),$", strings, re.M)
+    return json.loads(m.group(1)) if m else f"missing string {key}"
+
 SECRETS = ["Garden", "Zoë", "Brien", "Plans", "5550101", "1203630001", "u1.jpg", "orphan", "trick", "hidden"]
 
 def main():
@@ -365,6 +372,8 @@ def run_all(sandbox, has_plutil):
     for want in ("Verified, identical to the backup: 21", "Checked against the backup (SHA-256): 21",
                  "Every copy was read again and matches the backup.", "Report: " + REPORT):
         check(f"run 1: says '{want}'", want in r0.stdout, r0.stdout)
+    for key in ("dom_copies_no_password", "helper_encrypt_again", "helper_terminal_off_again"):
+        check(f"run 1: says the web page's safety sentence {key}", page_text(key) in r0.stdout, r0.stdout)
     check("run 1: nothing but the media tree and the report is in the folder (no part files)",
           sorted(p.name for p in out1.iterdir() if p.is_file()) == sorted([MARKER, REPORT]))
     check("run 2: the report is unchanged by a second run", norm_report(rep1.read_text(encoding="utf-8")) == expected_report(expected))
@@ -472,6 +481,8 @@ def run_all(sandbox, has_plutil):
         check(f"encrypted ({label} plist): stops with exit 4 and explains how to make an unencrypted backup",
               r.returncode == 4 and "encrypted backup" in r.stderr and "Encrypt local backup" in r.stderr
               and not out6.exists(), r.stdout + r.stderr)
+        check(f"encrypted ({label} plist): names the browser tool and the way back",
+              "browser tool" in r.stderr and "Turn the box on again afterwards." in r.stderr, r.stderr)
     check("encrypted: no temporary folder left behind", leftovers(tmpd) == [])
 
     # 7. no chat-app data in the backup
