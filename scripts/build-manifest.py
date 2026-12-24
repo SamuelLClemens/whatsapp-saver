@@ -26,9 +26,16 @@ def files():
                         if f.is_file() and f.suffix not in EXCLUDE_SUFFIX and f.name not in EXCLUDE_NAME
                         and not str(f.relative_to(SITE)).startswith(EXCLUDE_DIR))
 
+def helper_files():
+    """The helper downloads. Not precached, but a change in them is still a new release."""
+    p = SITE / "helper"
+    return [f for f in sorted(p.rglob("*")) if f.is_file() and f.name not in EXCLUDE_NAME] if p.is_dir() else []
+
 def compute():
     hashes = {str(f.relative_to(SITE)): hashlib.sha256(f.read_bytes()).hexdigest()[:12] for f in files()}
-    version = hashlib.sha256("".join(f"{k}{v}" for k, v in sorted(hashes.items())).encode()).hexdigest()[:10]
+    released = dict(hashes)
+    released.update({str(f.relative_to(SITE)): hashlib.sha256(f.read_bytes()).hexdigest()[:12] for f in helper_files()})
+    version = hashlib.sha256("".join(f"{k}{v}" for k, v in sorted(released.items())).encode()).hexdigest()[:10]
     return {"version": version, "files": hashes}
 
 def main():

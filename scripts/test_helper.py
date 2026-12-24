@@ -290,6 +290,13 @@ def web_text(name):
     t = re.search(r"^  " + key + r": (\".*\"),$", strings, re.M)
     return json.loads(t.group(1)) if t else None
 
+def page_text(key):
+    """One sentence from site/js/strings.js, as the web page shows it."""
+    import json
+    strings = (ROOT / "site" / "js" / "strings.js").read_text(encoding="utf-8")
+    m = re.search(r"^  " + key + r": (\".*\"),$", strings, re.M)
+    return json.loads(m.group(1)) if m else f"missing string {key}"
+
 SECRETS = ["Garden", "Zoë", "Brien", "Plans", "5550101", "1203630001", "u1.jpg", "orphan", "trick", "hidden"]
 
 def main():
@@ -365,6 +372,9 @@ def run_all(sandbox, has_plutil):
     for want in ("Verified, identical to the backup: 21", "Checked against the backup (SHA-256): 21",
                  "Every copy was read again and matches the backup.", "Report: " + REPORT):
         check(f"run 1: says '{want}'", want in r0.stdout, r0.stdout)
+    for key in ("dom_copies_no_password", "helper_when_finished", "helper_put_back_only", "helper_encrypt_again",
+                "helper_terminal_off_again"):
+        check(f"run 1: says the web page's safety sentence {key}", page_text(key) in r0.stdout, r0.stdout)
     check("run 1: nothing but the media tree and the report is in the folder (no part files)",
           sorted(p.name for p in out1.iterdir() if p.is_file()) == sorted([MARKER, REPORT]))
     check("run 2: the report is unchanged by a second run", norm_report(rep1.read_text(encoding="utf-8")) == expected_report(expected))
@@ -472,12 +482,32 @@ def run_all(sandbox, has_plutil):
         check(f"encrypted ({label} plist): stops with exit 4 and explains how to make an unencrypted backup",
               r.returncode == 4 and "encrypted backup" in r.stderr and "Encrypt local backup" in r.stderr
               and not out6.exists(), r.stdout + r.stderr)
+        check(f"encrypted ({label} plist): names the browser tool and the way back",
+              "browser tool" in r.stderr and "Turn the box on again afterwards." in r.stderr
+              and page_text("helper_terminal_off_again") in r.stderr, r.stderr)
     check("encrypted: no temporary folder left behind", leftovers(tmpd) == [])
 
     # 7. no chat-app data in the backup
     nowa, _ = build_backup(sandbox / "nowa" / "DEVICE-N", sandbox, with_chat_app=False)
     r = run(["--backup", str(nowa), "--out", str(sandbox / "out7"), "--no-open"], home, tmpd)
     check("backup without chat-app data: plain message, exit 1", r.returncode == 1 and "no chat-app data" in r.stderr, r.stderr)
+
+    # 7b. the advice stays true when nothing is saved: media blobs gone, then no media rows at all
+    empty, _ = build_backup(sandbox / "empty" / "DEVICE-0", sandbox)
+    where = "domain = 'AppDomainGroup-group.net.whatsapp.WhatsApp.shared' AND flags = 1 AND relativePath NOT LIKE '%ChatStorage%'"
+    db = sqlite3.connect(empty / "Manifest.db")
+    for (fid,) in db.execute(f"SELECT fileID FROM Files WHERE {where}").fetchall():
+        (empty / fid[:2] / fid).unlink(missing_ok=True)
+    r = run(["--backup", str(empty), "--out", str(sandbox / "out7b"), "--no-open"], home, tmpd)
+    check("nothing saved: says how to put the settings back, not that saved copies exist",
+          "Copied: 0 (" in r.stdout and page_text("helper_when_finished") in r.stdout
+          and page_text("dom_copies_no_password") not in r.stdout, r.stdout + r.stderr)
+    db.execute(f"DELETE FROM Files WHERE {where}"); db.commit(); db.close()
+    r = run(["--backup", str(empty), "--out", str(sandbox / "out7c"), "--no-open"], home, tmpd)
+    check("no media found: says how to put the settings back",
+          r.returncode == 0 and "No media files were found" in r.stdout
+          and page_text("helper_encrypt_again") in r.stdout and page_text("helper_terminal_off_again") in r.stdout,
+          r.stdout + r.stderr)
 
     # 8. free space check
     out8 = sandbox / "out8"
@@ -493,7 +523,7 @@ def run_all(sandbox, has_plutil):
         r = run(["--backup", str(locked), "--out", str(sandbox / "out9"), "--no-open"], home, tmpd)
         locked.chmod(0o755)
         check("unreadable folder: one plain sentence about Full Disk Access, exit 3",
-              r.returncode == 3 and "Full Disk Access" in r.stderr and len(r.stderr.strip().splitlines()) == 1,
+              r.returncode == 3 and "Full Disk Access" in r.stderr and "Turn Terminal off there again" in r.stderr and len(r.stderr.strip().splitlines()) == 1,
               r.stdout + r.stderr)
     r = run(["--backup", str(sandbox / "no-such-folder"), "--out", str(sandbox / "out9b"), "--no-open"], home, tmpd)
     check("missing folder: says it was not found", r.returncode == 1 and "not found" in r.stderr, r.stderr)

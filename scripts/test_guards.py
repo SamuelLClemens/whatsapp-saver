@@ -63,6 +63,30 @@ with tempfile.TemporaryDirectory() as td:
         expect(f"planted {label} fails the secret scan", len(errs) == 1 and "x.js" in errs[0])
         expect(f"planted {label} is not printed", value not in " ".join(errs))
 
+# I30: a helper-only change is a new release, and the helper files stay out of the precache list.
+with tempfile.TemporaryDirectory() as td:
+    spec = importlib.util.spec_from_file_location("bm", Path(__file__).resolve().parent / "build-manifest.py")
+    bm = importlib.util.module_from_spec(spec); spec.loader.exec_module(bm)
+    bm.SITE = Path(td)
+    (bm.SITE / "helper").mkdir(); (bm.SITE / "index.html").write_text("a")
+    (bm.SITE / "helper/x.sh").write_text("one"); before = bm.compute()
+    (bm.SITE / "helper/x.sh").write_text("two"); after = bm.compute()
+    expect("manifest: a changed helper file changes the release", before["version"] != after["version"])
+    expect("manifest: helper files are not precached", list(after["files"]) == ["index.html"])
+
+# I29: a broken ES module (export plus a name declared twice) fails both parse guards, with node or jsc.
+with tempfile.TemporaryDirectory() as td:
+    root = Path(td)
+    bad = "export const a = 1;\nlet x;\nlet x;\n"
+    for rp, guard in [("site/js/bad.js", check.check_parse), ("scripts/bad.js", check.check_parse_extra),
+                      ("site/sw.js", check.check_parse)]:
+        p = root / rp; p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("let x;\nlet x;\n" if rp == "site/sw.js" else bad)
+        errs = run(guard, root)
+        expect(f"planted syntax error in {rp} fails the parse guard",
+               len(errs) == 1 and rp in errs[0] and "SyntaxError" in errs[0])
+        p.unlink()
+
 # ZS-GUARDS: the parse-extra guard reads scripts/, tools/, Python, CSS and JSON, not only site/js.
 with tempfile.TemporaryDirectory() as td:
     root = Path(td)
