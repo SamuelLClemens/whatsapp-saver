@@ -4,11 +4,11 @@
   "sha256": "eff613289e437e9b20b5bda89a0e9716a1377b09d3c1d1409699bc39cff54cd8"
  },
  "save-media.sh": {
-  "bytes": 29162,
-  "sha256": "e086e3dd6985b8b2ccd602d6e5c5b2b521f117486bd79386b8485c20a66cb4af"
+  "bytes": 30551,
+  "sha256": "d4270b539bd1f26c14a2669c0481730e402b0b7a0056ef0c7e0e0d377b5d5fc7"
  },
  "zimsaved-helper.zip": {
-  "bytes": 46551,
-  "sha256": "86ee0392a9af49d81d05b40a18a1761a204b16d7ea56c79098d1201dadfd9b55"
+  "bytes": 47940,
+  "sha256": "cd9285873533c81f1825d6abd351a1d40cb794f0be485d6cc55b04cda942b341"
  }
 }

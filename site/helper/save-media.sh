@@ -60,7 +60,15 @@ main() {
   trap 'exit 129' HUP
 
   no_access() {
-    fail 3 'Terminal cannot read the iPhone backup folder, so open System Settings, Privacy and Security, Full Disk Access, turn on Terminal, quit Terminal, and run this again.'
+    fail 3 'Terminal cannot read the iPhone backup folder, so open System Settings, Privacy and Security, Full Disk Access, turn on Terminal, quit Terminal, and run this again. Turn Terminal off there again when you have finished.'
+  }
+  # The same sentences as the web page (site/js/strings.js); scripts/test_helper.py compares them.
+  local TERM_OFF='If you turned on Terminal under Full Disk Access: open System Settings, Privacy and Security, Full Disk Access, and turn Terminal off again. While it is on, commands that you run in Terminal can read files that macOS otherwise protects.'
+  put_back() {
+    say 'When you have finished: put the settings back'
+    say 'Do this only for the settings that you changed for the helper.'
+    say 'If you unticked "Encrypt local backup": connect the iPhone, open Finder, select the iPhone, tick the box again and choose a password that you will remember. Then choose Back Up Now. Nobody can open the new backup without that password.'
+    say "$TERM_OFF"
   }
   sq() { sqlite3 -batch "$@" </dev/null; }     # never lets SQLite read standard input
   human() {                                    # bytes -> text
@@ -151,7 +159,7 @@ main() {
     fi
   fi
   if [[ ${plist//[[:space:]]/} == *'<key>IsEncrypted</key><true/>'* ]]; then
-    fail 4 'This version cannot open an encrypted backup. To make an unencrypted one: connect the iPhone, open Finder, select the iPhone, untick "Encrypt local backup" (Finder asks for the password), then choose Back Up Now and run this again.'
+    fail 4 'This version cannot open an encrypted backup. The browser tool on the Zimsaved page can open one with its password, so you can use that and leave the box ticked. To make an unencrypted backup for this helper instead: connect the iPhone, open Finder, select the iPhone, untick "Encrypt local backup" (Finder asks for the password), then choose Back Up Now and run this again. Turn the box on again afterwards. When you have finished: put the settings back. '"$TERM_OFF"
   fi
 
   # ---- stage the chat database in a private folder ------------------------------------------
@@ -176,7 +184,7 @@ main() {
   local -a F
   rows=$(sq -readonly -separator $US -newline $RS "$MURI" \
     "SELECT fileID, relativePath FROM Files WHERE domain='$WA_DOMAIN' AND flags=1 AND relativePath IN ('ChatStorage.sqlite','ChatStorage.sqlite-wal','ChatStorage.sqlite-shm');" 2>/dev/null) \
-    || fail 1 'The backup index could not be read. If the backup is encrypted, make an unencrypted one in Finder (untick "Encrypt local backup", then Back Up Now).'
+    || fail 1 'The backup index could not be read. If the backup is encrypted, use the browser tool on the Zimsaved page with its password, or make an unencrypted one in Finder (untick "Encrypt local backup", then Back Up Now) and turn the box on again afterwards.'
   for rec in "${(@ps:\x1e:)rows}"; do
     [[ -n $rec ]] || continue
     F=("${(@ps:\x1f:)rec}")
@@ -348,6 +356,7 @@ CREATE TABLE meta AS SELECT
 
   if (( N == 0 )); then
     say 'No media files were found in this backup.'
+    (( DRY )) || put_back
     return 0
   fi
 
@@ -572,6 +581,9 @@ CREATE TABLE meta AS SELECT
     say "$reportnote"
     [[ -n $OLDNOTE ]] && say "$OLDNOTE"
     say "Saved in: $OUT"
+    say ''
+    (( copied + skipped + vchecked )) && say 'The saved copies have no password, even if your backup has one. Anyone who can open the place where you keep them can look at them.'
+    put_back
     (( OPEN && ! VERIFY )) && open -- "$OUT" 2>/dev/null </dev/null
   fi
   (( failed || vbad || vunread || notfound )) && return 1
