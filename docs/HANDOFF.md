@@ -5,7 +5,7 @@
 - Before it: ZS-DONE1, ZS-SAFE1 (PR 51), ZS-FLOW1 (PR 50), ZS-AUDIT-1217 (PR 49).
 
 ## Verified
-- Local, Node 22: 18 of 18 guards, lint 0, helper tests 91, build-helper 22, photos 50, reader 78, decrypt 167, save 42, verify 21, guard and header tests pass.
+- Local, Node 22: 18 of 18 guards, lint 0, helper tests 95, build-helper 22, photos 50, reader 78, decrypt 167, save 42, verify 21, guard and header tests pass.
 - Headless Chrome: flow 144, flow1 113 (one run), a11y 228, update 104, decrypt 167, helper 24, password 12, WAL 26, 512 MiB memory test.
 
 ## Not done / known issues
