@@ -66,7 +66,9 @@ Node is at `~/.local/bin/node`, not on PATH.
   - D9: by invite only, not a public app.
   - D8: free to build and to use; any cost needs a new owner decision.
   - 2026-12-22: old score and audit files live in the owner's private folder `reports/old-score-files-2026-12-22/zimsaved/`, not in this repository. A document that names one means that copy. Never commit a new score or audit report here.
-- Open threads: none recorded yet.
+  - 2026-12-25 D22 to D25 (`docs/PLAN.md`): for the owner and family; after Mekonging; real backup run, fixes, unadvertised link, then faults only; maker name "A ZimPost tool"; eight old `feat/zs-*` branches may go.
+- Open threads: notice texts (D21, the owner reads them at the project's turn); unmerged brand branch `zs-d3-brand-home` (backlog ZS-D3).
+- The repository is PUBLIC (checked 2026-12-26). D17 was written when it was private: no personal data in any file or commit.
 
 ## 10. End of session
 Run `/handoff`. Put new lessons in section 7, new decisions in section 9, and name each change in

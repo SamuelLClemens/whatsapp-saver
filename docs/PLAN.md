@@ -52,6 +52,10 @@ Primary user: an ordinary iPhone owner who is not technical. First real user: th
 | D20 | 2026-12-08 | The short note about other people's photos stays as it is. One new plain note tells the user that other accounts on the same Mac can open the saved folders and that a temporary working copy can stay behind after a forced stop. Permissions and cleanup are not changed. Owner decision, not reviewed by a lawyer | Owner: "Keep the short note"; "Tell the user only" |
 | D21 | 2026-12-08 | The owner reads and approves the notice texts before the "Test version" banner comes off | Owner: "I read and OK them" |
 | D18 | 2026-12-05 | The 5 finished worktrees and 7 local branches are deleted | Owner approved the list in `docs/audit-2026-12-05.md` |
+| D22 | 2026-12-25 | Zimsaved is finished for the owner and family, after Mekonging in the queue. Order at its turn: the owner's real backup run, fix what it shows, publish, then only faults are fixed | Owner's answers, relayed by the CEO chat |
+| D23 | 2026-12-25 | After a successful real backup run the site may go live at an unadvertised link. Anyone who has the link can open it | Owner's form answer, relayed by the CEO chat |
+| D24 | 2026-12-25 | The maker name on the site is "A ZimPost tool" (answers ZS-O-WHO). Not built yet | Owner's answer, relayed by the CEO chat |
+| D25 | 2026-12-25 | The eight old local branches `feat/zs-*` may be deleted after a check that each one is in `main`. Checked 2026-12-26: all eight tips equal the head of a merged PR (18, 34 to 37, 41, 44, 45). Deleted at the project's turn | Owner's form answer, relayed by the CEO chat |
 
 ## Gates (nothing goes public before these)
 - G1 DECIDED by the owner on 2026-12-05 (D9 to D14); the text changes are slice S8a below.
@@ -309,6 +313,10 @@ type sizes, spacing and radius live in `site/css/tokens.css`. No inline styles.
 - Notice texts for the owner to read: `reports/week-2026-12-08/legal-interview/zs-notice-texts-plain.md`.
 
 ## Backlog (an entry leaves only when shipped or dropped by the owner in words)
+- ZS-D3 Brand mark, wordmark and Home hero: built, NOT merged. Branch `zs-d3-brand-home` (`0f6473a`, pushed, no PR);
+  two design reviews gave 71 of 100 on 2026-12-19. It conflicts with `main` in `site/asset-manifest.json`. Later
+  owner answer: one more design round, merge only at 85 or more. Never delete the branch before that is settled.
+- ZS-O-WHO: put the maker name "A ZimPost tool" on the site (D24).
 - Audit loop 2026-12-09: score, plan to raise every category and ideas harvested from sessions are in
   `docs/AUDIT-2026-12-09.md` and `docs/IDEAS.md` (I1 to I18). Slice ids there start with `ZS-`.
 - B1 Chat text export (owner, 2026-12-04: "chats can too but that is less the purpose").
