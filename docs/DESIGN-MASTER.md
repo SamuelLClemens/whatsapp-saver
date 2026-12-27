@@ -69,7 +69,7 @@ Leaders in use (sources in `reports/design-leaders-2026-12-10.md`, opened there 
 - The product's own field, read 2026-12-16 and 2026-12-17: iMazing (named company, support link, real step pictures, update date; its WhatsApp page returned 404 on 2026-12-16 so only its export guide and security page were read on 2026-12-17), iPhone Backup Extractor (single clear primary button), CopyTrans Photo (promise and proof in one line near the button; its pressure framing is not taken). These are in `docs/DESIGN-AUDIT-2026-12-16.md` and `docs/AUDIT-2026-12-17.md`; the field leaders have fewer than 3 independent design sources, so they are ESTIMATED as design models.
 - Taken from them: one primary button; promise and proof near it ("verified byte for byte"); named maker and contact; real pictures. Not taken: free-tier limits, hostage framing, "trusted by" claims, upsells, color of down in red.
 
-Checklist note: `/Users/zim/Claude Code/docs/DESIGN-CHECKLIST.md` is the Nomadic Almanac checklist (its brand is the dark retro cartographic look and its section 5 is Almanac specific). Zimsaved uses sections 1 to 4 and 6 only: states, contrast, spacing, type, motion, copy, five technical dimensions scored 0 to 4, finding tags P0 to P3, habits to avoid. Items about `NA_LS`, CSP line in `index.html` and `bump_version.py` do not apply here.
+Checklist note: `~/Claude Code/docs/DESIGN-CHECKLIST.md` is the Nomadic Almanac checklist (its brand is the dark retro cartographic look and its section 5 is Almanac specific). Zimsaved uses sections 1 to 4 and 6 only: states, contrast, spacing, type, motion, copy, five technical dimensions scored 0 to 4, finding tags P0 to P3, habits to avoid. Items about `NA_LS`, CSP line in `index.html` and `bump_version.py` do not apply here.
 
 Proof rules (global `CLAUDE.md`): real rendered screen, 375 px included, headless Chrome over CDP; parse-check JS; layout-shift limit 0.1 is already in `tools/flow-test/run-flow1.py`.
 
@@ -196,7 +196,7 @@ Standard brief tail for any Zimsaved design session (global `CLAUDE.md` section 
 
 Every path below was read in this merge (head or grep only where noted). None was deleted or changed.
 
-Project, `/Users/zim/Claude Code/Whatsapp-saver/`:
+Project, `~/Claude Code/Whatsapp-saver/`:
 - `docs/DESIGN-AUDIT-2026-12-16.md` (read in full): design and UX audit, 16 of 20, findings F1 to F10, leaders, emotional read, screenshots in `docs/audit-shots/`.
 - `docs/AUDIT-2026-12-17.md` (read in full): 16-criterion score 5.9, design, use and code audits, worst five, top ten fixes.
 - `docs/AUDIT-2026-12-09.md` (read in full): 20-category audit and plan, history only.
@@ -207,13 +207,13 @@ Project, `/Users/zim/Claude Code/Whatsapp-saver/`:
 - Cited by these sources but not opened here: `docs/SCORE-2026-12-14.md`, `docs/MEASURE-2026-12-14.md`, `docs/CLAIMS.md`, `docs/UPDATE-PROOF-2026-12-16.md`, `docs/WALKTHROUGH-DEPLOY.md`, `docs/names.md`, `docs/IDEAS.md`. Figures from them are second-hand.
 - No `DESIGN*.md` existed in the project at merge time (`ls` of `docs/` and the project root).
 
-Shared, `/Users/zim/Claude Code/`:
+Shared, `~/Claude Code/`:
 - `reports/design-upgrade-plan-2026-12-18.md` (read sections 1 to 4 and 6; briefs 5 to 5f are other sites and were skipped; grep for Zimsaved found none).
 - `reports/design-leaders-2026-12-10.md` (read in full).
 - `reports/ui-libraries-lessons-2026-12-17.md` (read in full).
 - `docs/DESIGN-CHECKLIST.md` (read in full; Almanac-specific, see section 3 note).
 
-Memory, `/Users/zim/.claude/projects/-Users-zim-Claude-Code/memory/`:
+Memory, `~/.claude/projects/-Users-<user>-Claude-Code/memory/`:
 - `design-brief-and-choiceful-libraries.md`, `design-loop-fresh-critic.md`, `design-model-best-designed-sites.md` (read in full).
 
-Rules cited from `/Users/zim/.claude/CLAUDE.md` (sections 2b, 5, 5b, 10) and `docs/PLAN.md` D-numbers. No secrets or personal data are in this file; the repository path and the legal contacts named are from the sources.
+Rules cited from `~/.claude/CLAUDE.md` (sections 2b, 5, 5b, 10) and `docs/PLAN.md` D-numbers. No secrets or personal data are in this file; the repository path and the legal contacts named are from the sources.
