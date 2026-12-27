@@ -30,6 +30,6 @@
 
 ## Next session prompt
 > Model: Sonnet. Effort: medium.
-> Open in: /Users/zim/Claude Code/Whatsapp-saver.
+> Open in: ~/Claude Code/Whatsapp-saver.
 > Read CLAUDE.md and docs/HANDOFF.md. No slice is ready without the owner: the next step is the first run on the owner's own backup (open decision 1). Walk the owner through it one tiny step at a time and record counts and sizes only.
 > Done when: the results for U1 to U6 and U8 are written in `docs/PLAN.md`. Out of scope: new languages, the look, deploy.
